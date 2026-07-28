@@ -3,6 +3,12 @@ import { BUNDLED_COURSES } from '../data/courseCatalog';
 import type { CourseProgressEntry } from '../state/useCourseSession';
 import './tabs.css';
 
+interface PortfolioItemRecord {
+  courseId: string;
+  title: string;
+  completedUtc: string;
+}
+
 export function PortfolioTab() {
   const [completedCourses, setCompletedCourses] = useState<
     Array<{ title: string; subtitle: string; completedDate: string }>
@@ -11,7 +17,30 @@ export function PortfolioTab() {
   useEffect(() => {
     void (async () => {
       try {
-        const allProgress = await window.teachy?.invoke<Record<string, CourseProgressEntry>>('get-progress');
+        const learnerModel = await window.teachy?.invoke<{ portfolio?: PortfolioItemRecord[] }>(
+          'get-learner-model',
+        );
+        if (learnerModel?.portfolio && learnerModel.portfolio.length > 0) {
+          setCompletedCourses(
+            learnerModel.portfolio.map((item) => {
+              const bundled = BUNDLED_COURSES.find((course) => course.id === item.courseId);
+              return {
+                title: item.title || bundled?.title || item.courseId,
+                subtitle: bundled?.subtitle ?? 'Shipped with Teachy',
+                completedDate: new Date(item.completedUtc).toLocaleDateString(undefined, {
+                  year: 'numeric',
+                  month: 'long',
+                  day: 'numeric',
+                }),
+              };
+            }),
+          );
+          return;
+        }
+
+        const allProgress = await window.teachy?.invoke<Record<string, CourseProgressEntry>>(
+          'get-progress',
+        );
         if (!allProgress) return;
 
         const artifacts: typeof completedCourses = [];

@@ -164,4 +164,31 @@ public sealed class LearnerProgressStoreTests : IDisposable
 
         Assert.Empty(LearnerProgressStore.Load().CourseProgressByCourseId);
     }
+
+    [Fact]
+    public void RecordGoalCompletedWritesSkillNodeAndPortfolioOnFinish()
+    {
+        var store = new LearnerProgressStore();
+        store.RecordGoalCompleted("build-a-website", completedGoalCount: 5, totalGoalCount: 5, courseTitle: "Make a Website");
+
+        LearnerProgressStore reloaded = LearnerProgressStore.Load();
+        Assert.Single(reloaded.SkillNodes);
+        Assert.Equal("course:build-a-website", reloaded.SkillNodes[0].Id);
+        Assert.Equal("proficient", reloaded.SkillNodes[0].ProficiencyLevel);
+        Assert.Equal("Make a Website", reloaded.SkillNodes[0].SkillName);
+        Assert.Single(reloaded.PortfolioItems);
+        Assert.Equal("build-a-website", reloaded.PortfolioItems[0].CourseId);
+    }
+
+    [Fact]
+    public void SkillProficiencyOnlyMovesUpAcrossPartialReplays()
+    {
+        var store = new LearnerProgressStore();
+        store.RecordGoalCompleted("build-a-website", completedGoalCount: 5, totalGoalCount: 5, courseTitle: "Make a Website");
+        store.RecordGoalCompleted("build-a-website", completedGoalCount: 1, totalGoalCount: 5, courseTitle: "Make a Website");
+
+        LearnerSkillNodeRecord skill = Assert.Single(LearnerProgressStore.Load().SkillNodes);
+        Assert.Equal("proficient", skill.ProficiencyLevel);
+        Assert.Equal(5, skill.CompletedGoalCount);
+    }
 }

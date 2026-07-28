@@ -5,7 +5,7 @@
 
 ## Overview
 
-macOS menu bar **teaching companion**. Lives entirely in the macOS status bar (no dock icon, no main window). Clicking the menu bar icon opens a notch-style panel focused on **Teachy Courses** — goal-based learning sessions with durable outcomes only (no hardcoded buttons, grid cells, or layout). Flagship course: **Make a Website**. A Swift `LessonPlayer` runs a **buddy tutor** loop: session memory + live screen → coach with `[POINT:…]` → optional Mac tools (`ui_action`, browser, Terminal) when stuck or when the user says “do it for me.” `CourseVerifier` gates advance with natural-language `doneWhen`. Live phase + last coach line show in the course lesson HUD (glass hover expand, boring.notch–inspired).
+macOS menu bar **teaching companion**. Lives entirely in the macOS status bar (no dock icon, no main window). Clicking the menu bar icon opens a notch-style panel focused on **Teachy Courses** — goal-based learning sessions with durable outcomes only (no hardcoded buttons, grid cells, or layout). Courses can form **learning tracks** (e.g. Git & GitHub Parts 1–4) that build on each other like a Khan Academy unit. A Swift `LessonPlayer` runs a **buddy tutor** loop: session memory + live screen → coach with `[POINT:…]` → optional Mac tools (`ui_action`, browser, Terminal) when stuck or when the user says “do it for me.” `CourseVerifier` gates advance with natural-language `doneWhen`. Live phase + last coach line show in the course lesson HUD (glass hover expand, boring.notch–inspired).
 
 Push-to-talk (ctrl+option) captures voice, transcribed via AssemblyAI (or Apple Speech locally), with screenshots sent through the Teachy proxy. Outside a course, the same PTT path answers quick on-screen questions with spoken replies and cursor pointing. Free-form background automation is demoted from the primary product surface (Agents tab hidden); Mac tools still power in-lesson “Do it for me” exactly as before.
 
@@ -16,10 +16,6 @@ Push-to-talk (ctrl+option) captures voice, transcribed via AssemblyAI (or Apple 
 **Distribution:** Free (closed-source, BYOK) macOS DMGs via GitHub Releases on the PUBLIC `VedSoni-dev/teachy-releases` repo — DMGs, `appcast.xml` (Sparkle feed), `registry.json`, and the free course library live there so this code repo can be private without breaking downloads/updates/installs. `scripts/release.sh` builds locally and publishes to that repo (appcast via the GitHub contents API). Default shipping is a **community build** (ad-hoc signed, no Apple notarization). Users right-click → Open once for Gatekeeper. Sparkle (`TeachySoftwareUpdater`) verifies EdDSA signatures before updating. The app registers the `teachy://` URL scheme — `teachy://install?url=<course JSON>` is the osu!-style one-click install path from the Academy website's `academy/courses.html` store page.
 
 All API keys live on the Teachy proxy (local dev server or Cloudflare Worker) — nothing sensitive ships in the app.
-
-## Windows port (`windows/`)
-
-Native Windows companion app (C# / .NET 8 / WPF) sharing the worker proxy, course JSON format, `~/.teachy` layout, and the `[POINT:...]` 24×16 grid-pointing contract. Three projects: `Teachy.Engine` (platform-free logic), `Teachy.Platform` (keyboard hook PTT, GDI capture + grid burn, NAudio mic, System.Speech STT, SAPI TTS, DPAPI key storage), `Teachy.App` (WPF tray shell, panel, click-through cursor overlay). Push-to-talk is **Ctrl+Alt**. Build: `cd windows && dotnet build Teachy.sln`. Phase roadmap in `windows/README.md`. Changes to the grid contract, course JSON, or worker routes must stay compatible with both apps.
 
 ## Architecture
 
@@ -100,7 +96,10 @@ npm run harness                      # validate all routes
 | `TeachySoftwareUpdater.swift` | ~70 | Sparkle auto-update controller — GitHub Releases feed + Check for Updates in Home settings. |
 | `CompanionManager.swift` | ~3020 | Central state machine. Owns dictation, shortcut monitoring, screen capture, companion chat, Teachy Courses sessions, local TTS, and overlay management. Tracks voice state, conversation history, chat/agent model selection, and cursor visibility. Layer 2 `executeActStep` runs `.act` guided-task steps via the agent tool loop with announce-before-act ordering; Layer 3 `reflectAndReplaceRemainingSteps` calls the reasoning model on divergence to revise the living plan. |
 | `CompanionGuidedTask.swift` | ~96 | Ephemeral guided-task model. `GuidedStepExecutionMode` (`.coach`/`.act`), `AgenticStep`, `CompanionGuidedTask` with `reflectionRevisionCount` and `maximumReflectionRevisionsPerTask` cap. |
-| `ClickyCourse.swift` | ~1380 | Goal-based courses; flagship **Make a Website** (ChatGPT plan → mocks → Replit/agent → Vercel); Teachy catalog + lesson briefs. |
+| `ClickyCourse.swift` | ~1380 | Goal-based courses; **First Win** + **Use AI to Code** flagship; Teachy catalog + lesson briefs. |
+| `TeachyCourseCodeWithAI.swift` | ~325 | Bundled course "Code with AI" — the instruct → verify → iterate loop for directing coding agents. |
+| `TeachyCoursePhoneAgent.swift` | ~295 | Bundled course "Build a Phone Agent" — Vapi voice assistant from account to tested web call. |
+| `TeachyCourseAIFluency.swift` | ~260 | Bundled course "AI Fluency Essentials" — prompting, tool choice, verification; widget-heavy. |
 | `CoursesManager.swift` | ~1250 | Catalog, sessions, learner profile memory, tool step log. `generateAgenticPlan` (reasoning-model screen-grounded planner) and `reflectAndRevisePlan` (Layer 3 reflection model call returning revised remaining steps). |
 | `TeachyDataPaths.swift` | ~40 | Resolves `~/.teachy/{courses,connectors}` with legacy `~/.clicky/` fallback. |
 | `LessonPlayer.swift` | ~730 | Goal auto-prompter — video parts → tutor turns → verify → teach-back. |
@@ -113,7 +112,11 @@ npm run harness                      # validate all routes
 | `TeachyEngine/SpacedRepetitionEngine.swift` | ~300 | SM-2 based spaced repetition. Schedules reviews via forgetting curves, generates contextual retention checks and nudges. |
 | `TeachyEngine/PortfolioManager.swift` | ~350 | Persistent portfolio system. Captures real artifacts, enriches with verification/teach-back data, generates shareable cards. |
 | `TeachyEngine/CoachingSession.swift` | ~180 | Session management. Tracks coaching phases, event logs, goal history, and session-level metrics. |
-| `TeachyEngine/TeachyEngine.swift` | ~450 | Main engine coordinating all subsystems. Environment-agnostic — receives events from adapters, outputs coaching decisions. |
+| `TeachyEngine/TeachyEngine.swift` | ~470 | Main engine coordinating all subsystems. Environment-agnostic — receives events from adapters, outputs coaching decisions. `processEvent`/`shipProject` now also mirror signals into the durable learner record via an optional `learnerBrainWriter`. |
+| `TeachyEngine/LearnerBrainWriter.swift` | ~250 | Mirrors live `LearnerEvent`s into the gbrain "MyChart for education" record (see `learner-brain/`) — typed pages + typed edges so a skill's proficiency is backed by the teachbacks/reviews that earned it. `@MainActor`, nil-safe, best-effort. |
+| `TeachyEngine/GBrainClient.swift` | ~180 | Transport seam to the gbrain sidecar: `writePage` / `addLink` / `isBrainReady`. `NoOpGBrainClient` (pre-provisioning) + `GBrainCLIClient` (drives the pinned `gbrain` binary against a local PGLite brain via `Process`). |
+| `TeachyEngine/LearnerBrainProvisioner.swift` | ~270 | P1 provisioning seam. Off-main, best-effort: resolves a gbrain executable (env override → bundled Resource → bun-runtime → `~/.teachy/bin/gbrain`), ensures brain home (`~/.gbrain`) + installs the pack from `TeachyLearnerSchemaPack.yaml`, first-run `init --pglite --no-embedding`, builds `GBrainCLIClient` and assigns `engine.learnerBrainWriter`. Returns nil (record stays disabled, app unchanged) when no binary is present. Called from `CompanionManager.start()`. |
+| `TeachyEngine/TeachyLearnerSchemaPack.swift` | ~230 | The `teachy-learner-v1` gbrain schema-pack embedded verbatim as a Swift string (`.name` + `.yaml`), so the provisioner installs it with a file write and no bundled resource. Kept byte-identical to `learner-brain/teachy-learner-v1.yaml`. |
 | `ClickyAcademyCatalog.swift` | ~100 | Academy registry models + GitHub→raw install URL resolver. |
 | `courses/README.md` | — | Open curriculum authoring (JSON + Mux/HLS part videos). |
 | `academy/` | — | Teachy Academy site — cinematic intro, single landing page (big Teachy + Get Teachy / Free Learning) where the clicky physically clicks any tapped button for the visitor, one-course wall, `registry.json`. |
@@ -148,15 +151,16 @@ npm run harness                      # validate all routes
 | `ClickyAudioSpectrumView.swift` | ~180 | Closed-notch spectrum bars + idle blinking face. |
 | `ClickyNotchRootView.swift` | ~400 | Root notch UI — black shape, live activity, header, spring open height. |
 | `NotchWindowManager.swift` | ~220 | Fixed-size floating `NSPanel`, hover-to-open, click-outside collapse. |
-| `NotchPanelView.swift` | ~70 | Thin notch panel shell — tab enum + router delegating to the per-tab `Notch*TabView` structs below. |
+| `NotchPanelView.swift` | ~80 | Thin notch panel shell — `NotchPanelTab` enum (home/courses/progress/portfolio/skills/agents) + router delegating to the per-tab `Notch*TabView` structs below. |
 | `NotchPanelColors.swift` | ~20 | Shared color tokens (`NotchPanelColors`) for the notch panel UI; also referenced directly by `CourseLessonHUDWindow.swift`. |
 | `NotchPanelSharedComponents.swift` | ~135 | Dependency-free shared views/helpers: `KeyboardKeyLabel`, `FlowLayout`, and the free-function `openRouterModelPickerRow`. |
 | `NotchHomeTabView.swift` | ~760 | Home tab — push-to-talk instructions, trust copy, check-in card, AI Brain (OpenRouter key add/rotate/remove), Voice (ElevenLabs key), software updates, cursor color, model picker, feedback link. |
 | `NotchSetupOnboardingView.swift` | ~630 | Setup stage router — permission choreography, one-time Automation explainer, API key setup, and the in-panel Teachy product tour (`TeachyOnboardingPage`). |
 | `PermissionChoreographyView.swift` | ~430 | One-permission-at-a-time setup wizard: auto-fires system prompts, animated System Settings toggle mock, 1s poll auto-advances on grant. |
 | `NotchCoursesTabView.swift` | ~1230 | Courses tab — catalog with expandable course previews + progress bars, active course session, Teachy Academy install/featured sections, custom course builder entry point. |
-| `NotchPortfolioTabView.swift` | ~245 | Portfolio tab — shareable artifacts captured from completed course goals. |
-| `NotchSkillsTabView.swift` | ~365 | Skills tab — learner model proficiency, retention review, at-risk skills, domain breakdown, streaks. |
+| `NotchPortfolioTabView.swift` | ~450 | Portfolio tab — shareable artifacts captured from completed course goals. Each artifact carries an expandable **verification-provenance** strip (P4): how Teachy checked it (`verificationSummary`), the learner's own words (`teachBackSummary`), and a prettified `verificationDepth` chip — proof the human, not the AI, made it. |
+| `NotchProgressTabView.swift` | ~340 | Progress tab — dead-simple per-learner tracker: streak, things built, skills learned, current-course progress bar, recent moments (shipped artifacts + teach-backs), and one "next up" nudge. All derived from existing engine state (no gbrain). Green (`DS.Colors.success`) accent; placed after Learn in the header. |
+| `NotchSkillsTabView.swift` | ~650 | Skills tab — learner model proficiency, retention review, at-risk skills, domain breakdown, streaks. **"Proof Behind Your Skills"** (P4): each learned skill expands to the captured moments that earned its level (teach-backs w/ quality, verifications, spaced-review recalls, contexts, level-up reasons), read from existing `LearnerModel` — the "show it to a person" MyChart surface. |
 | `NotchCustomCourseBuilderSheet.swift` | ~115 | Sheet for describing a custom course and generating a plan via the Teachy proxy. |
 | `MenuBarPanelManager.swift` | ~103 | NSStatusItem lifecycle. Menu bar icon toggles the notch panel. |
 | `OverlayWindow.swift` | ~881 | Full-screen transparent overlay hosting the blue cursor, response text, waveform, and spinner. Handles cursor animation, element pointing with bezier arcs, multi-monitor coordinate mapping, and fade-out transitions. |

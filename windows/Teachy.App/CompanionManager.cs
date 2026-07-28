@@ -438,7 +438,10 @@ public sealed class CompanionManager : IDisposable
 
         // Persist progress so the course survives across days (mac learner memory).
         learnerProgress.RecordGoalCompleted(
-            activeCourse.CourseIdentifier, currentGoalIndex + 1, activeCourseGoals.Count);
+            activeCourse.CourseIdentifier,
+            currentGoalIndex + 1,
+            activeCourseGoals.Count,
+            activeCourse.Title);
 
         bool wasFinalGoal = currentGoalIndex >= activeCourseGoals.Count - 1;
         if (wasFinalGoal)

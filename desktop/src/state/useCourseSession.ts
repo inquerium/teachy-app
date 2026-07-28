@@ -313,6 +313,7 @@ the whole plan. Celebrate real progress briefly, then move.`;
         courseId: activeSession.course.id,
         completedGoals: activeSession.currentGoalIndex + 1,
         totalGoals: activeSession.goals.length,
+        courseTitle: activeSession.course.title,
       });
 
       recordEvent('course_goal_advanced', {

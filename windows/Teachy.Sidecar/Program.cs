@@ -306,12 +306,49 @@ internal static class Program
                 return progressObject;
             }
 
+            case "get-learner-model":
+            {
+                var skillNodesArray = new JsonArray();
+                foreach (LearnerSkillNodeRecord skillNode in learnerProgress.SkillNodes)
+                {
+                    skillNodesArray.Add(new JsonObject
+                    {
+                        ["id"] = skillNode.Id,
+                        ["skillName"] = skillNode.SkillName,
+                        ["domain"] = skillNode.Domain,
+                        ["proficiencyLevel"] = skillNode.ProficiencyLevel,
+                        ["completedGoals"] = skillNode.CompletedGoalCount,
+                        ["totalGoals"] = skillNode.TotalGoalCount,
+                        ["lastPracticedUtc"] = skillNode.LastPracticedUtc.ToString("o"),
+                        ["firstLearnedUtc"] = skillNode.FirstLearnedUtc.ToString("o"),
+                    });
+                }
+
+                var portfolioArray = new JsonArray();
+                foreach (PortfolioItemRecord portfolioItem in learnerProgress.PortfolioItems)
+                {
+                    portfolioArray.Add(new JsonObject
+                    {
+                        ["courseId"] = portfolioItem.CourseId,
+                        ["title"] = portfolioItem.Title,
+                        ["completedUtc"] = portfolioItem.CompletedUtc.ToString("o"),
+                    });
+                }
+
+                return new JsonObject
+                {
+                    ["skillNodes"] = skillNodesArray,
+                    ["portfolio"] = portfolioArray,
+                };
+            }
+
             case "record-goal-completed":
             {
                 learnerProgress.RecordGoalCompleted(
                     commandArguments["courseId"]!.GetValue<string>(),
                     commandArguments["completedGoals"]!.GetValue<int>(),
-                    commandArguments["totalGoals"]!.GetValue<int>());
+                    commandArguments["totalGoals"]!.GetValue<int>(),
+                    commandArguments["courseTitle"]?.GetValue<string>());
                 return JsonValue.Create(true);
             }
 

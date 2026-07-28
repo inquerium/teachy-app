@@ -324,10 +324,17 @@ export function KeySetup({ onSaveKey, onClose, hasExistingKey }: KeySetupProps) 
               : 'Your key works. '}
             Teachy can see your screen and coach you now.
           </p>
-          <p className="muted">
-            Hold <span className="key-setup-keycap">Ctrl</span> +{' '}
-            <span className="key-setup-keycap">Alt</span> any time and just talk.
-          </p>
+          <ul className="key-setup-next-list">
+            <li>
+              Hold <span className="key-setup-keycap">Ctrl</span> +{' '}
+              <span className="key-setup-keycap">Alt</span> and talk about whatever is on screen.
+            </li>
+            <li>
+              Windows will ask for microphone and screen access the first time — allow both so Teachy
+              can hear you and see what you are building.
+            </li>
+            <li>Open Learn and start a course when you are ready; Teachy coaches you live.</li>
+          </ul>
           <div className="key-setup-actions">
             <button type="button" className="key-setup-primary" onClick={onClose}>
               Start building

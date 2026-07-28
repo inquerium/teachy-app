@@ -191,7 +191,7 @@ function openRouterHeaders(env: ProviderEnv, title: string): Record<string, stri
   return {
     Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
     "Content-Type": "application/json",
-    "HTTP-Referer": env.WORKER_REFERER || "https://github.com/VedSoni-dev/teachy",
+    "HTTP-Referer": env.WORKER_REFERER || "https://github.com/VedSoni-dev/teachy-app",
     "X-Title": title,
   };
 }

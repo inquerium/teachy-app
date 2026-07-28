@@ -19,6 +19,61 @@ let notchWindow = null;
 let overlayWindow = null;
 let cursorPollTimer = null;
 let trayIcon = null;
+/** DIP origin of the overlay window — cursor + point-at coords are converted to this space. */
+let overlayOrigin = { x: 0, y: 0 };
+
+/**
+ * Union of every connected display in DIP. The companion overlay must cover
+ * this whole rectangle — if it only sits on the primary monitor, cursor
+ * trailing and pointing break the moment the learner moves to a second screen.
+ */
+function virtualScreenBounds() {
+  const displays = screen.getAllDisplays();
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const display of displays) {
+    const { x, y, width, height } = display.bounds;
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x + width);
+    maxY = Math.max(maxY, y + height);
+  }
+  return {
+    x: minX,
+    y: minY,
+    width: maxX - minX,
+    height: maxY - minY,
+  };
+}
+
+function applyOverlayBounds() {
+  if (!overlayWindow || overlayWindow.isDestroyed()) {
+    return;
+  }
+  const bounds = virtualScreenBounds();
+  overlayOrigin = { x: bounds.x, y: bounds.y };
+  overlayWindow.setBounds(bounds);
+}
+
+/**
+ * Physical capture/UIA pixels → DIP, using the scale factor of the display
+ * nearest the approximate point instead of always the primary's.
+ */
+function physicalPointToOverlayDip(physicalX, physicalY) {
+  const primaryScale = screen.getPrimaryDisplay().scaleFactor || 1;
+  const approximateDip = {
+    x: physicalX / primaryScale,
+    y: physicalY / primaryScale,
+  };
+  const nearestDisplay = screen.getDisplayNearestPoint(approximateDip);
+  const scaleFactor = nearestDisplay.scaleFactor || 1;
+  return {
+    x: physicalX / scaleFactor - overlayOrigin.x,
+    y: physicalY / scaleFactor - overlayOrigin.y,
+  };
+}
 
 /**
  * Rasterizes the Teachy mark into a tray bitmap.
@@ -105,14 +160,14 @@ const NOTCH_WINDOW_HEIGHT = 400; // open height plus room for the shadow
  * Electron equivalent of the macOS OverlayWindow NSPanel.
  */
 function createOverlayWindow() {
-  const primaryDisplay = screen.getPrimaryDisplay();
-  const { x, y, width, height } = primaryDisplay.bounds;
+  const bounds = virtualScreenBounds();
+  overlayOrigin = { x: bounds.x, y: bounds.y };
 
   overlayWindow = new BrowserWindow({
-    x,
-    y,
-    width,
-    height,
+    x: bounds.x,
+    y: bounds.y,
+    width: bounds.width,
+    height: bounds.height,
     frame: false,
     transparent: true,
     resizable: false,
@@ -146,6 +201,11 @@ function createOverlayWindow() {
     overlayWindow.showInactive();
     startCursorPolling();
   });
+
+  // Hot-plug / resolution changes: rebuild the virtual desktop cover.
+  screen.on('display-added', applyOverlayBounds);
+  screen.on('display-removed', applyOverlayBounds);
+  screen.on('display-metrics-changed', applyOverlayBounds);
 }
 
 /**
@@ -161,7 +221,10 @@ function startCursorPolling() {
       return;
     }
     const cursorPoint = screen.getCursorScreenPoint();
-    overlayWindow.webContents.send('overlay:cursor', cursorPoint);
+    overlayWindow.webContents.send('overlay:cursor', {
+      x: cursorPoint.x - overlayOrigin.x,
+      y: cursorPoint.y - overlayOrigin.y,
+    });
   }, 16); // ~60fps
 }
 
@@ -296,10 +359,10 @@ ipcMain.on('overlay:command', (_event, command) => {
   }
 
   if (command.type === 'point-at' && command.point) {
-    const { scaleFactor } = screen.getPrimaryDisplay();
+    const overlayPoint = physicalPointToOverlayDip(command.point.x, command.point.y);
     overlayWindow.webContents.send('overlay:point-at', {
-      x: command.point.x / scaleFactor,
-      y: command.point.y / scaleFactor,
+      x: overlayPoint.x,
+      y: overlayPoint.y,
       label: command.label ?? null,
     });
     return;

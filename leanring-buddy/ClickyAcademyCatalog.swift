@@ -34,9 +34,9 @@ struct ClickyAcademyRegistryCourse: Identifiable, Codable, Equatable {
 
 enum ClickyAcademyConfiguration {
     static let defaultRegistryURLString =
-        "https://raw.githubusercontent.com/VedSoni-dev/teachy/main/academy/registry.json"
+        "https://raw.githubusercontent.com/VedSoni-dev/teachy-releases/main/registry.json"
     static let defaultWebsiteURLString =
-        "https://vedsoni-dev.github.io/teachy/"
+        "https://teachy-ashy.vercel.app/"
 
     static var registryURLString: String {
         AppBundleConfiguration.stringValue(forKey: "TeachyAcademyRegistryURL")

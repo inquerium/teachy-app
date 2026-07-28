@@ -4,5 +4,5 @@
 // Settings dropdown shows as selected. Previously they disagreed: the loops fell
 // back to a paid `anthropic/claude-sonnet-4.6` while Settings showed free Gemini,
 // so a fresh user's coach silently ran (and billed) Claude while the UI claimed
-// Gemini. Keep this equal to the first entry of `MODEL_OPTIONS` in SettingsTab.
-export const DEFAULT_CHAT_MODEL = 'google/gemini-2.5-flash';
+// Gemini. Keep this equal to OPENROUTER_MODEL_OPTIONS[0] in openRouterModels.ts.
+export { FREE_TIER_DEFAULT_MODEL_ID as DEFAULT_CHAT_MODEL } from './openRouterModels';
