@@ -9,7 +9,7 @@
 
 Born from Farza’s [Clicky](https://www.heyclicky.com/) experiments. This line is Teachy: courses-first, teach-by-doing, open curriculum.
 
-**Website:** [vedsoni-dev.github.io/teachy](https://vedsoni-dev.github.io/teachy/) · **Launch posts:** [`docs/LAUNCH_POSTS.md`](docs/LAUNCH_POSTS.md)
+**Website:** [vedsoni-dev.github.io/teachy](https://vedsoni-dev.github.io/teachy/) (source in the **teachy-web** repo) · **Launch posts:** in the **teachy-brain** repo
 
 ![Teachy on macOS](clicky-demo.gif)
 
@@ -120,7 +120,18 @@ That ships a free GitHub Release DMG and updates `appcast.xml` so existing insta
 ## Open curriculum
 
 - Authoring: [`courses/README.md`](courses/README.md)
-- Academy site: [`academy/`](academy/)
+- Academy site: lives in the **teachy-web** repo. It installs courses from this
+  repo by raw URL, so moving or renaming `courses/` breaks its registry.
+
+## Repository layout
+
+Teachy is split across three repos:
+
+| Repo | Holds |
+|------|-------|
+| **teachy-app** (this one) | macOS + Windows apps, `courses/`, `connectors/`, the `worker/` proxy |
+| **teachy-web** | the Academy site (`academy/`) and its Vercel config |
+| **teachy-brain** | strategy, launch material, design docs, course-design skill |
 
 ## Architecture (short)
 
