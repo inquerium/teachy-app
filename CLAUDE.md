@@ -1,5 +1,32 @@
 AGENTS.md
 
+## Standing context
+
+Repeated here rather than left to memory files: those are keyed to the workspace
+root (`C:\Users\vedan\teachy`), so a session started inside this repo loads none
+of them. This block always loads.
+
+- **Ved never maintains the brain.** Keeping decisions, incidents and known
+  issues current is Claude's job, done as part of finishing work — not offered
+  as an option. See the write-back section below.
+- **He wants the call made, not a menu.** Decide, act, state the honest cost in a
+  sentence. Reserve questions for money, publication, and product direction.
+- **Never declare victory.** Name what is still missing. Verify by running
+  things — several real bugs here were found only by executing something that
+  "obviously" worked.
+- **The workspace** is three repos side by side: `teachy-app` (this),
+  `teachy-web`, `teachy-brain`, plus a generated `graph/`.
+
+## Where to start on a feature request
+
+1. `graphify explain "<thing>" --graph ../graph/teachy-graph.json` — where it
+   lives and what touches it. Faster and more complete than grepping.
+2. `../teachy-brain/decisions/` — why it is that way. Several things that look
+   wrong are load-bearing.
+3. `../teachy-brain/engineering/known-issues.md` — whether it is already known.
+4. Build it, then `cd desktop && npm run verify`.
+5. Write back what you decided (below).
+
 ## Before exploring this codebase, query the graph
 
 A knowledge graph spanning teachy-app, teachy-web and teachy-brain lives at
