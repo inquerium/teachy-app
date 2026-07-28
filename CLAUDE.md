@@ -23,6 +23,28 @@ already documented rather than needing rediscovery.
 
 Engineering design docs specific to this code stay here, in `docs/design/`.
 
+## Write back what you learn — this is not optional
+
+Before you finish a session in which you made an architectural choice, found
+something surprising, or implemented a call the user made in conversation:
+
+```bash
+pwsh ../teachy-brain/scripts/new-decision.ps1 "<the call, as a short sentence>"
+```
+
+A decision made in chat and implemented in code leaves **no record of the
+reasoning anywhere** — the code shows what, the commit shows what changed, and
+the why dies when the session ends. That is the single way this system fails.
+
+Found something broken and didn't fix it? Add it to
+`../teachy-brain/engineering/known-issues.md`. Something broke in a way that
+changed your understanding? Write it up in
+`../teachy-brain/engineering/incidents/`.
+
+Full protocol, including when NOT to record:
+`../teachy-brain/WRITE-BACK.md`. Check yourself with
+`pwsh ../teachy-brain/scripts/brain-status.ps1`.
+
 ## Verify before claiming something works
 
 ```bash
