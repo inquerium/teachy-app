@@ -21,3 +21,7 @@ dist/
 dist-installers/
 **/bin/
 **/obj/
+
+# Generated knowledge graph - a view, never a source. Rebuild, don't commit.
+graphify-out/
+
