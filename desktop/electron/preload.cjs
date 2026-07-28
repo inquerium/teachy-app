@@ -38,6 +38,14 @@ contextBridge.exposeInMainWorld('teachy', {
     return ipcRenderer.invoke('clipboard:read-text');
   },
 
+  /**
+   * Records a local product event. Fire-and-forget — never awaited, never
+   * throws, and the main process drops any field outside its allow-list.
+   */
+  recordEvent(eventName, fields) {
+    ipcRenderer.send('telemetry:record', eventName, fields ?? {});
+  },
+
   /** Notch window placement — manual drag and preset positioning. */
   notch: {
     moveBy(dx, dy) {

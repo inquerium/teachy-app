@@ -12,6 +12,7 @@ import {
 import type { CapturedScreen, TeachyConfigSnapshot } from '../types/global';
 import { DEFAULT_CHAT_MODEL } from './models';
 import { describeFailureForLearner } from './failureMessages';
+import { categoriseFailure, recordEvent } from './telemetry';
 
 const AUTO_HINT_TIMEOUT_MS = 22_000;
 
@@ -156,11 +157,11 @@ the whole plan. Celebrate real progress briefly, then move.`;
         }
       });
     } catch (coachError) {
-      updateSession((current) => ({
-        ...current,
-        isBusy: false,
-        coachLine: describeFailureForLearner(coachError, 'get to your screen just then'),
-      }));
+      const learnerMessage = describeFailureForLearner(coachError, 'get to your screen just then');
+      // The category only. The raw Error is exactly the thing that carries
+      // paths, IPC internals and sometimes a response body.
+      recordEvent('failure', { step: 'coach_turn', failureKind: categoriseFailure(learnerMessage) });
+      updateSession((current) => ({ ...current, isBusy: false, coachLine: learnerMessage }));
     }
   }, []);
 
@@ -200,12 +201,32 @@ the whole plan. Celebrate real progress briefly, then move.`;
       sessionRef.current = newSession;
       setSession(newSession);
 
+      // Decision 0004 bet everything on one flagship course. Whether people
+      // finish it is the number that argues for or against that bet, and there
+      // is no way to know it without counting starts as well as completions.
+      recordEvent('course_started', {
+        courseId: course.id,
+        goalIndex: resumeGoalIndex,
+        goalCount: goals.length,
+      });
+
       await runCoachTurn(goals[resumeGoalIndex].coachAsk);
     },
     [runCoachTurn],
   );
 
   const exitCourse = useCallback(() => {
+    const activeSession = sessionRef.current;
+    if (activeSession) {
+      // Where people quit is the whole drop-off curve. Completions alone cannot
+      // tell you whether a course loses everyone at goal two or goal five.
+      recordEvent('course_exited', {
+        courseId: activeSession.course.id,
+        goalId: activeSession.goals[activeSession.currentGoalIndex]?.id,
+        goalIndex: activeSession.currentGoalIndex,
+        goalCount: activeSession.goals.length,
+      });
+    }
     clearAutoHintTimer();
     goalFailureCountRef.current = 0;
     sessionRef.current = null;
@@ -217,6 +238,11 @@ the whole plan. Celebrate real progress briefly, then move.`;
     const activeSession = sessionRef.current;
     if (!activeSession) return;
     const currentGoal = activeSession.goals[activeSession.currentGoalIndex];
+    recordEvent('course_hint_requested', {
+      courseId: activeSession.course.id,
+      goalId: currentGoal.id,
+      goalIndex: activeSession.currentGoalIndex,
+    });
     const tipsSuffix =
       currentGoal.tips.length > 0
         ? ` (Author tips you can draw from: ${currentGoal.tips.join('; ')})`
@@ -268,11 +294,9 @@ the whole plan. Celebrate real progress briefly, then move.`;
 
       updateSession((current) => ({ ...current, isBusy: false, coachLine: finalSummary }));
     } catch (agentError) {
-      updateSession((current) => ({
-        ...current,
-        isBusy: false,
-        coachLine: describeFailureForLearner(agentError, 'finish that step for you'),
-      }));
+      const learnerMessage = describeFailureForLearner(agentError, 'finish that step for you');
+      recordEvent('failure', { step: 'do_it_for_me', failureKind: categoriseFailure(learnerMessage) });
+      updateSession((current) => ({ ...current, isBusy: false, coachLine: learnerMessage }));
     }
   }, []);
 
@@ -291,8 +315,20 @@ the whole plan. Celebrate real progress briefly, then move.`;
         totalGoals: activeSession.goals.length,
       });
 
+      recordEvent('course_goal_advanced', {
+        courseId: activeSession.course.id,
+        goalId: activeSession.goals[activeSession.currentGoalIndex]?.id,
+        goalIndex: activeSession.currentGoalIndex,
+        goalCount: activeSession.goals.length,
+      });
+
       const isFinalGoal = activeSession.currentGoalIndex >= activeSession.goals.length - 1;
       if (isFinalGoal) {
+        // The one event that says the product worked: somebody has a live URL.
+        recordEvent('course_completed', {
+          courseId: activeSession.course.id,
+          goalCount: activeSession.goals.length,
+        });
         const completionMessage = `That's the whole course — ${activeSession.course.title} done. ${whatWentWell}. Seriously nice work.`;
         updateSession((current) => ({ ...current, coachLine: completionMessage, isAwaitingTeachBack: false }));
         void teachy.invoke('speak', { text: completionMessage });
@@ -365,6 +401,16 @@ the whole plan. Celebrate real progress briefly, then move.`;
       );
 
       updateSession((current) => ({ ...current, isBusy: false }));
+
+      // Which goals people actually get stuck on, and how often a "failure" was
+      // really our vision check falling over rather than the learner missing it.
+      recordEvent('course_goal_verified', {
+        courseId: activeSession.course.id,
+        goalId: currentGoal.id,
+        goalIndex: activeSession.currentGoalIndex,
+        outcome: verification.status,
+        attempt: goalFailureCountRef.current + 1,
+      });
 
       if (verification.status === 'checkFailed') {
         // We never got an answer, so we know nothing about their screen. Do NOT

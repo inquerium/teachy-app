@@ -1,6 +1,7 @@
 const { app, BrowserWindow, screen, ipcMain, Tray, Menu, nativeImage, clipboard } = require('electron');
 const path = require('node:path');
 const { SidecarBridge } = require('./sidecar.cjs');
+const { recordEvent } = require('./telemetry.cjs');
 
 /** The C# OS bridge — push-to-talk, capture, UI Automation, speech. */
 const sidecar = new SidecarBridge();
@@ -228,6 +229,16 @@ ipcMain.handle('sidecar:send', async (_event, command, args) => {
  * asks: nothing here lets it poll the clipboard in the background.
  */
 ipcMain.handle('clipboard:read-text', () => clipboard.readText());
+
+/**
+ * Local event log. Fire-and-forget by design: the renderer sends and never
+ * waits, because nothing a learner is doing should ever be slowed down or
+ * broken by measurement. The sink drops anything outside its allow-list, so a
+ * careless caller cannot leak screen content or learner speech into it.
+ */
+ipcMain.on('telemetry:record', (_event, eventName, fields) => {
+  recordEvent(eventName, fields);
+});
 
 /**
  * Manual notch dragging. `-webkit-app-region: drag` would be simpler but it

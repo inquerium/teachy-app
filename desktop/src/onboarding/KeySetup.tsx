@@ -5,6 +5,7 @@ import {
   validateOpenRouterKey,
   type KeyValidationResult,
 } from '../state/openRouterKey';
+import { recordEvent } from '../state/telemetry';
 import './keySetup.css';
 
 /**
@@ -48,7 +49,40 @@ export function KeySetup({ onSaveKey, onClose, hasExistingKey }: KeySetupProps) 
 
   const stepIndex = STEP_ORDER.indexOf(step);
 
+  // Which step each learner reaches, and how long they sat on it. Decision 0002
+  // claims this flow is better than a bare settings field and admits it has no
+  // evidence; per-step timing is what turns that into a measurable claim.
+  const stepEnteredAtRef = useRef<number>(Date.now());
+  const hasFinishedRef = useRef(false);
+
+  useEffect(() => {
+    recordEvent('key_setup_step', { step, durationMs: 0 });
+    const enteredAt = Date.now();
+    stepEnteredAtRef.current = enteredAt;
+    return () => {
+      recordEvent('key_setup_step', { step, durationMs: Date.now() - enteredAt });
+    };
+  }, [step]);
+
+  // Abandonment is the number that matters and the one nothing else can see: a
+  // learner who closes the flow leaves no trace anywhere else in the app.
+  useEffect(() => {
+    recordEvent('key_setup_shown', { step: hasExistingKey ? 'replace' : 'first_run' });
+    return () => {
+      if (!hasFinishedRef.current) {
+        recordEvent('key_setup_abandoned', { step: stepRef.current });
+      }
+    };
+    // Intentionally once per mount: this is the lifetime of one setup attempt.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Read by the unmount handler above, which must not re-subscribe per step.
+  const stepRef = useRef<SetupStep>(step);
+  stepRef.current = step;
+
   function openInBrowser(url: string) {
+    recordEvent('key_setup_opened_browser', { step });
     void window.teachy?.invoke('open-url', { url }).catch(() => {});
   }
 
@@ -65,10 +99,14 @@ export function KeySetup({ onSaveKey, onClose, hasExistingKey }: KeySetupProps) 
       const clipboardText = await teachy.readClipboardText();
       const foundKey = extractOpenRouterKey(clipboardText ?? '');
       if (foundKey) {
+        recordEvent('key_setup_clipboard_hit');
         setKeyDraft(foundKey);
         setValidation(null);
         setClipboardNotice('Found your key on the clipboard.');
       } else {
+        // Whether the clipboard shortcut earns its keep, or people are typing
+        // the key by hand anyway.
+        recordEvent('key_setup_clipboard_miss');
         setClipboardNotice("Nothing that looks like a key on the clipboard yet — copy it from OpenRouter first.");
       }
     } catch {
@@ -89,11 +127,23 @@ export function KeySetup({ onSaveKey, onClose, hasExistingKey }: KeySetupProps) 
     const candidateKey = extractOpenRouterKey(keyDraft) ?? keyDraft.trim();
     setIsChecking(true);
     setClipboardNotice(null);
+    const startedAt = Date.now();
     try {
       const result = await validateOpenRouterKey(candidateKey);
       setValidation(result);
+
+      // How often each rejection reason fires. A pile of `malformed` means the
+      // copy instructions are unclear; a pile of `unreachable` during signups
+      // means we are blaming learners for someone else's outage.
+      recordEvent('key_setup_validation', {
+        outcome: result.outcome,
+        durationMs: Date.now() - startedAt,
+      });
+
       if (result.outcome === 'valid') {
         await onSaveKey(candidateKey);
+        hasFinishedRef.current = true;
+        recordEvent('key_setup_completed');
         setKeyDraft('');
         setStep('done');
       }

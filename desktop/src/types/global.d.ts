@@ -43,6 +43,8 @@ declare global {
       on(eventName: TeachyEventName, listener: (payload: unknown) => void): () => void;
       /** Reads the clipboard as text — used by key setup, on an explicit step. */
       readClipboardText(): Promise<string>;
+      /** Records a local product event. Fire-and-forget; never throws. */
+      recordEvent(eventName: string, fields?: Record<string, unknown>): void;
       /** Notch window placement — manual drag and preset positioning. */
       notch: {
         moveBy(dx: number, dy: number): void;
