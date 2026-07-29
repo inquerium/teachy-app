@@ -35,6 +35,7 @@ const ALLOWED_EVENT_FIELDS = new Set([
   'attempt',
   'source',      // voice | typed | button
   'model',
+  'toolId',      // stack/catalog tool id for tool_recommended — the id alone, never why
 ]);
 
 /**

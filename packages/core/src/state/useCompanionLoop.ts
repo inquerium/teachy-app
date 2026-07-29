@@ -38,6 +38,28 @@ import {
 const MAX_REMEMBERED_TURNS = 20;
 const HEARTBEAT_INTERVAL_MS = 4 * 60 * 1000;
 
+interface MachineInventorySnapshot {
+  probedAt: string | null;
+  tools: Array<{ id: string; status: string; catalogId?: string | null }>;
+}
+
+/**
+ * 'installed' | 'absent' for a stack tool, or null when the machine has never
+ * been probed — the prompt then says nothing rather than guessing.
+ */
+function toolInstalledState(
+  inventory: MachineInventorySnapshot | null,
+  tool: StackTool | null,
+): 'installed' | 'absent' | null {
+  if (!inventory?.probedAt || !tool) {
+    return null;
+  }
+  const isInstalled = inventory.tools.some(
+    (entry) => (entry.catalogId === tool.id || entry.id === tool.id) && entry.status === 'installed',
+  );
+  return isInstalled ? 'installed' : 'absent';
+}
+
 function platformLabelForPrompt(): string {
   if (typeof navigator === 'undefined') {
     return 'computer';
@@ -56,6 +78,8 @@ export function useCompanionLoop(courseTeachBackCallback?: (userAnswer: string) 
   const planRef = useRef<AgentPlan | null>(null);
   const memoryLogRef = useRef(EMPTY_DURABLE_STATE.memoryLog);
   const lastUserActivityRef = useRef(Date.now());
+  /** Filled once at startup; read synchronously at ask time (never awaited mid-turn). */
+  const machineInventoryRef = useRef<MachineInventorySnapshot | null>(null);
 
   const runCompanionTurnRef = useRef<
     (userQuestion: string, isUserInitiated: boolean, isHeartbeat?: boolean) => Promise<void>
@@ -115,6 +139,13 @@ export function useCompanionLoop(courseTeachBackCallback?: (userAnswer: string) 
         }
       } catch {
         // Windows sidecar without catalog support / first run — fallback holds.
+      }
+
+      try {
+        machineInventoryRef.current =
+          await teachy.invoke<MachineInventorySnapshot>('get-machine-inventory');
+      } catch {
+        // No probe on this host yet — installed-awareness stays silent.
       }
 
       try {
@@ -192,6 +223,25 @@ export function useCompanionLoop(courseTeachBackCallback?: (userAnswer: string) 
         }
         const lockedTool = resolvePathTool(askPathRef.current) ?? matchedTool;
 
+        const lockedToolInstalledState = toolInstalledState(machineInventoryRef.current, lockedTool);
+
+        // Fresh stack lock → count-only telemetry (toolId alone) and a memory
+        // entry so future turns know the recommendation was already made —
+        // the no-renag history, riding the existing memoryLog injection.
+        if (!isHeartbeat && lockedTool && askPathRef.current?.stickyTurns === 1) {
+          teachy!.recordEvent('tool_recommended', { toolId: lockedTool.id });
+          memoryLogRef.current = [
+            ...memoryLogRef.current,
+            createMemoryEntry(
+              'turn',
+              `Recommended ${lockedTool.displayName}${
+                lockedToolInstalledState ? ` (${lockedToolInstalledState} on this machine)` : ''
+              } — do not re-pitch it, continue the path.`,
+              lockedTool.id,
+            ),
+          ].slice(-80);
+        }
+
         // Fresh stack lock → generate a short agent plan once.
         if (
           !isHeartbeat &&
@@ -246,6 +296,7 @@ If they seem stuck mid-path, give ONE short nudge. If they are fine or idle on p
               platformLabel: platformLabelForPrompt(),
               lockedTool,
               overrideNote: askPathRef.current?.overrideNote ?? null,
+              lockedToolInstalledState,
               askPath: askPathRef.current,
               learnerMemorySection:
                 `${buildSoulPromptSection()}\n${learnerMemorySection}\n${buildMemoryLogPromptSection(memoryLogRef.current)}\n${buildPlanPromptSection(planRef.current)}${heartbeatAddendum}`,

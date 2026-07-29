@@ -35,7 +35,10 @@ consumer brain's pages fall into three classes with different sources of truth:
   machine classes rebuild). Backup/export is future work.
 - ~1.4s warm CLI latency per operation (measured) — acceptable only because
   nothing user-facing awaits the brain; all writes are off-turn and serialized.
-- Installer grows ~60–100 MB/platform (bun runtime + gbrain source + PGLite WASM).
+- Installer grows by ~377 MB uncompressed per platform (measured: bun ~95 MB +
+  production node_modules ~205 MB, of which tree-sitter WASM grammars are
+  50 MB). DMG compression helps; a real prune pass is fork work (0020),
+  validated by the bundle script's full-contract smoke.
 - PGLite on macOS 26.x Apple Silicon has an upstream-reported crash we could
   not reproduce from the Linux session that implemented this. If it reproduces
   on real hardware, the fallback (postpone brain, keep catalog-only

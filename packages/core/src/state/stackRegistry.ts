@@ -117,15 +117,31 @@ Name it early. Do not list five alternatives. Only switch if they explicitly ove
 ${lines.join('\n')}`;
 }
 
-export function buildLockedToolPromptSection(tool: StackTool, overrideNote: string | null): string {
+/**
+ * `installedState` comes from the machine probe: 'installed' | 'absent', or
+ * null when no inventory exists yet — in which case the prompt says nothing,
+ * because claiming a tool is missing without having probed would be a lie.
+ */
+export function buildLockedToolPromptSection(
+  tool: StackTool,
+  overrideNote: string | null,
+  installedState: 'installed' | 'absent' | null = null,
+): string {
   if (overrideNote) {
     return `
 ACTIVE STACK OVERRIDE: They pushed back on ${tool.displayName}. Honor their override (${overrideNote}). Stay helpful; do not nag them back onto ${tool.displayName}.`;
   }
 
+  const installedAwarenessLine =
+    installedState === 'installed'
+      ? `\nThey ALREADY HAVE ${tool.displayName} installed on this machine — skip signup/install talk, go straight to using it.`
+      : installedState === 'absent'
+        ? `\n${tool.displayName} is NOT installed on this machine yet — the first move is getting it set up.`
+        : '';
+
   return `
 ACTIVE STACK LOCK — ${tool.displayName} (${tool.url}):
 Why: ${tool.whyWePickThis}
-Grounding: ${tool.knowledgeBrief}
+Grounding: ${tool.knowledgeBrief}${installedAwarenessLine}
 Stay on this tool for the path. One next move on their real screen. Do not dump a long plan.`;
 }

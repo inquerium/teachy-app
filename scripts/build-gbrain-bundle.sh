@@ -35,8 +35,9 @@ if [ -z "${BUN_BINARY}" ]; then
 fi
 
 echo "🧠 Building gbrain bundle @ ${GBRAIN_PIN:0:12} with $(bun --version)…"
-rm -rf "${BUNDLE_DIR}"
+# Clear previous bundle contents but keep the committed README placeholder.
 mkdir -p "${BUNDLE_DIR}"
+find "${BUNDLE_DIR}" -mindepth 1 -maxdepth 1 ! -name README.md -exec rm -rf {} +
 
 WORK_DIR=$(mktemp -d)
 trap 'rm -rf "${WORK_DIR}"' EXIT
@@ -46,12 +47,13 @@ git -C "${WORK_DIR}/gbrain" checkout --quiet "${GBRAIN_PIN}"
 (cd "${WORK_DIR}/gbrain" && bun install --frozen-lockfile --production 2>&1 | tail -1)
 
 # Prune what the CLI never loads at runtime. Source stays — bun runs cli.ts.
+# skills/, admin/ and tools/ are IMPORTED from src/ (grep before widening
+# this list); the smoke test below is what catches an over-eager prune.
 rm -rf "${WORK_DIR}/gbrain/.git" \
        "${WORK_DIR}/gbrain/test" "${WORK_DIR}/gbrain/tests" \
        "${WORK_DIR}/gbrain/evals" "${WORK_DIR}/gbrain/docs" \
        "${WORK_DIR}/gbrain/examples" "${WORK_DIR}/gbrain/recipes" \
-       "${WORK_DIR}/gbrain/skills" "${WORK_DIR}/gbrain/admin" \
-       "${WORK_DIR}/gbrain/tools" "${WORK_DIR}/gbrain/templates"
+       "${WORK_DIR}/gbrain/templates"
 
 cp -R "${WORK_DIR}/gbrain" "${BUNDLE_DIR}/gbrain"
 cp "${BUN_BINARY}" "${BUNDLE_DIR}/bun"
@@ -68,10 +70,28 @@ cat > "${BUNDLE_DIR}/manifest.json" <<MANIFEST
 }
 MANIFEST
 
-# Smoke: the bundled pair must be able to print its own version.
-"${BUNDLE_DIR}/bun" run "${BUNDLE_DIR}/gbrain/src/cli.ts" --help >/dev/null 2>&1 \
-    && echo "✅ Bundle smoke passed" \
-    || { echo "❌ Bundled runtime cannot run gbrain --help"; exit 1; }
+# Smoke: not just --help — the FULL CLI contract the app uses, against a
+# throwaway brain. This is what catches an over-eager prune (skills/ was
+# imported at module load; tree-sitter et al load lazily on put).
+SMOKE_HOME=$(mktemp -d)/brain
+mkdir -p "${SMOKE_HOME}"
+run_smoke() {
+    GBRAIN_HOME="${SMOKE_HOME}" "${BUNDLE_DIR}/bun" run "${BUNDLE_DIR}/gbrain/src/cli.ts" "$@"
+}
+{
+    run_smoke init --pglite --no-embedding >/dev/null 2>&1 &&
+    printf -- '---\ntype: note\n---\n\nBundle smoke page.\n' | run_smoke put notes/smoke >/dev/null 2>&1 &&
+    printf -- '---\ntype: note\n---\n\nSecond page.\n' | run_smoke put notes/smoke-2 >/dev/null 2>&1 &&
+    run_smoke link notes/smoke notes/smoke-2 --link-type about >/dev/null 2>&1 &&
+    run_smoke backlinks notes/smoke-2 2>/dev/null | grep -q 'notes/smoke' &&
+    run_smoke search "smoke page" 2>/dev/null | grep -q 'notes/smoke'
+} && echo "✅ Bundle smoke passed (init/put/link/backlinks/search)" \
+  || { echo "❌ Bundled runtime failed the CLI contract smoke"; exit 1; }
+rm -rf "$(dirname "${SMOKE_HOME}")"
 
-du -sh "${BUNDLE_DIR}" | awk '{print "   Bundle size: " $1}'
+# Honest cost: ~380 MB uncompressed (bun ~95 MB, node_modules ~205 MB — the
+# tree-sitter WASM grammars alone are 50 MB). The DMG compresses this
+# substantially. A deliberate prune pass belongs in the teachy-gbrain fork,
+# validated by the contract smoke above — not in this script by guesswork.
+du -sh "${BUNDLE_DIR}" | awk '{print "   Bundle size (uncompressed): " $1}'
 echo "   Next: npm run dist:mac (packaged .app must be verified on a real Mac)"

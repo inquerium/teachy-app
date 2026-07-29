@@ -17,6 +17,8 @@ export interface CompanionPromptExtras {
   platformLabel?: string;
   lockedTool?: StackTool | null;
   overrideNote?: string | null;
+  /** From the machine probe; null = no inventory yet, say nothing. */
+  lockedToolInstalledState?: 'installed' | 'absent' | null;
   askPath?: ActiveAskPath | null;
   learnerMemorySection?: string;
 }
@@ -97,6 +99,7 @@ about what is circled, and ignore the chalk itself as page content.`;
     systemPrompt += buildLockedToolPromptSection(
       extras.lockedTool,
       extras.overrideNote ?? null,
+      extras.lockedToolInstalledState ?? null,
     );
   }
 

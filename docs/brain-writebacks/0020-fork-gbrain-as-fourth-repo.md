@@ -32,6 +32,10 @@ commits onto it, re-run the Phase 0 contract checks
 - Planned #1: a local ONNX embedder — upstream ships only cloud embedders, and
   OpenRouter is chat-only so user keys cannot embed. Until it lands, brains run
   `--no-embedding` (FTS + graph suffice for a catalog of dozens).
+- Planned #2: a dependency prune pass — the shipped bundle is ~377 MB
+  uncompressed, half of it lazily-loaded machinery Teachy never invokes
+  (tree-sitter grammars, AWS SDK). Prune in the fork, gated on the bundle
+  script's full-contract smoke.
 
 ## Honest costs
 

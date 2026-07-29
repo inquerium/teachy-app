@@ -74,6 +74,12 @@ Spike ran against upstream HEAD on 2026-07-29:
   because nothing user-facing ever awaits the brain (serialized off-turn queue);
   the brainService module boundary allows swapping in a long-lived
   `gbrain serve` child later without touching callers.
+- **Bundle size is bigger than estimated: ~377 MB uncompressed** (bun ~95 MB,
+  production node_modules ~205 MB — tree-sitter WASM grammars alone are 50 MB,
+  PGLite 24 MB). The DMG compresses this substantially, but the 60–100 MB
+  guess was wrong. A deliberate prune pass belongs in the teachy-gbrain fork,
+  validated by the bundle script's full-contract smoke (which already caught
+  one over-eager prune: `skills/` is imported at module load).
 - **Pack installation/selection**: user packs live at
   `<home>/.gbrain/schema-packs/<name>/pack.yaml`; the active pack is the
   `schema_pack` field in `<home>/.gbrain/config.json`. `init` defaults it to
