@@ -52,7 +52,9 @@ struct NotchPanelView: View {
 
     private var needsSetup: Bool {
         !companionManager.allPermissionsGranted
-            || (!TeachyAPIKeyStore.isConfigured && !hasSkippedAPIKeySetup)
+            // A borrowed subscription is a complete AI backend, so don't march
+            // someone through the OpenRouter key step they no longer need.
+            || (!TeachyAPIKeyStore.isConfigured && !ACPBrainStore.isActive && !hasSkippedAPIKeySetup)
             || !companionManager.hasCompletedOnboarding
     }
 

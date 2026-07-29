@@ -45,6 +45,51 @@ declare global {
       readClipboardText(): Promise<string>;
       /** Records a local product event. Fire-and-forget; never throws. */
       recordEvent(eventName: string, fields?: Record<string, unknown>): void;
+      /** Borrowed-subscription brain (Claude Pro / ChatGPT Plus via ACP). */
+      acp: {
+        listRuntimes(): Promise<{
+          runtimes: Array<{
+            id: string;
+            label: string;
+            subscriptionName: string;
+            adapterPackage: string;
+            vendorCommand: string;
+            isCustom: boolean;
+          }>;
+          /** Problems in hand-written harness files, surfaced rather than swallowed. */
+          errors: string[];
+        }>;
+        /** Creates the custom-harness folder if needed and reveals it. */
+        openHarnessFolder(): Promise<string>;
+        probe(runtimeId: string): Promise<{
+          runtimeId: string;
+          availability: 'ready' | 'logged-out' | 'adapter-missing' | 'vendor-missing' | 'unknown';
+          adapterPath?: string | null;
+          vendorPath?: string | null;
+          error?: string;
+        }>;
+        prompt(request: {
+          runtimeId: string;
+          promptBlocks: Array<{ type: string; text?: string; mimeType?: string; data?: string }>;
+          /** Caller-minted so streamed chunks can be filtered from the first one. */
+          turnId?: string;
+        }): Promise<{
+          ok: boolean;
+          turnId: string;
+          text?: string;
+          error?: string;
+          isAuthRequired?: boolean;
+          isSetupRequired?: boolean;
+        }>;
+        setAllowTools(allowTools: boolean): Promise<boolean>;
+        installAdapter(runtimeId: string): Promise<{ ok: boolean; log: string }>;
+        installVendor(runtimeId: string): Promise<boolean>;
+        signIn(runtimeId: string): Promise<boolean>;
+        openDocs(runtimeId: string): Promise<boolean>;
+        teardown(): Promise<boolean>;
+        /** Subscribes to streamed text deltas; returns an unsubscribe function. */
+        onChunk(listener: (payload: { turnId: string; chunk: string }) => void): () => void;
+      };
       /** Notch window placement — manual drag and preset positioning. */
       notch: {
         moveBy(dx: number, dy: number): void;

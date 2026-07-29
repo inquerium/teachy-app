@@ -2,6 +2,7 @@ const { app, BrowserWindow, screen, ipcMain, Tray, Menu, nativeImage, clipboard 
 const path = require('node:path');
 const { SidecarBridge } = require('./sidecar.cjs');
 const { recordEvent } = require('./telemetry.cjs');
+const { registerAcpHandlers, brain: acpBrain } = require('./acp/index.cjs');
 
 /** The C# OS bridge — push-to-talk, capture, UI Automation, speech. */
 const sidecar = new SidecarBridge();
@@ -297,6 +298,10 @@ ipcMain.handle('sidecar:send', async (_event, command, args) => {
  */
 ipcMain.handle('clipboard:read-text', () => clipboard.readText());
 
+// Borrowed-subscription brain (Claude Pro / ChatGPT via ACP). Same channels on
+// both platforms — everything OS-specific is resolved inside main/acp/.
+registerAcpHandlers(ipcMain, () => BrowserWindow.getAllWindows());
+
 /**
  * Local event log. Fire-and-forget by design: the renderer sends and never
  * waits, because nothing a learner is doing should ever be slowed down or
@@ -398,7 +403,10 @@ app.whenReady().then(async () => {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       console.error('[smoke] capture-screen failed', message);
-      if (/Screen Recording|No screen sources/i.test(message)) {
+      // "Failed to get sources" is Electron's own wording when macOS denies the
+      // permission; kept here as a backstop in case it surfaces from a path that
+      // hasn't been wrapped.
+      if (/Screen Recording|No screen sources|Failed to get sources/i.test(message)) {
         console.log('TEACHY_MAC_SMOKE_NEED_PERMISSION');
         app.exit(2);
         return;
@@ -414,6 +422,8 @@ app.on('before-quit', () => {
     cursorPollTimer = null;
   }
   sidecar.stop();
+  // Otherwise the adapter's node process outlives Teachy.
+  acpBrain.teardown();
 });
 
 app.on('window-all-closed', () => {

@@ -44,6 +44,8 @@ struct NotchHomeTabView: View {
 
             softwareUpdatesSection
 
+            NotchACPBrainSection()
+
             aiBrainSection
 
             voiceSection

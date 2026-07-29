@@ -493,13 +493,28 @@ class MacSidecarHost {
     const width = Math.round(primaryDisplay.size.width * primaryDisplay.scaleFactor);
     const height = Math.round(primaryDisplay.size.height * primaryDisplay.scaleFactor);
 
-    const sources = await desktopCapturer.getSources({
-      types: ['screen'],
-      thumbnailSize: { width, height },
-    });
+    // Without Screen Recording permission macOS does not hand back an empty list —
+    // Electron throws "Failed to get sources." So the empty-list branch below never
+    // fires on the case it was written for, and that raw string is what a first-run
+    // learner sees. Both paths now produce the one message that says what to do.
+    let sources;
+    try {
+      sources = await desktopCapturer.getSources({
+        types: ['screen'],
+        thumbnailSize: { width, height },
+      });
+    } catch (captureError) {
+      throw new Error(
+        'No screen sources available. Grant Screen Recording permission to Teachy in ' +
+          'System Settings → Privacy & Security → Screen Recording, then reopen Teachy.',
+      );
+    }
 
     if (sources.length === 0) {
-      throw new Error('No screen sources available. Grant Screen Recording permission to Teachy.');
+      throw new Error(
+        'No screen sources available. Grant Screen Recording permission to Teachy in ' +
+          'System Settings → Privacy & Security → Screen Recording, then reopen Teachy.',
+      );
     }
 
     // Prefer the primary display source when Electron labels it.

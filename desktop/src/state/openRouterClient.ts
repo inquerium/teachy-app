@@ -6,6 +6,8 @@
 // still own their response handling (SSE stream vs. single JSON), which
 // legitimately differs; only the request plumbing is shared here.
 
+import { postAcpChat, shouldRouteThroughAcp } from './acpClient';
+
 export const OPENROUTER_CHAT_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 
 const OPENROUTER_REFERER = 'https://teachy-ashy-two.vercel.app/';
@@ -24,6 +26,14 @@ export function buildOpenRouterHeaders(apiKey: string): Record<string, string> {
  * stream it (companion/coach) or read it as JSON (verifier/agent).
  */
 export function postOpenRouterChat(apiKey: string, body: Record<string, unknown>): Promise<Response> {
+  // Borrowed-subscription mode: no HTTP at all. The request goes to a local ACP
+  // adapter that answers from the learner's own Claude Pro / ChatGPT session, and
+  // comes back in this exact shape — streaming SSE or single JSON — so callers
+  // never learn there are two backends.
+  if (shouldRouteThroughAcp()) {
+    return postAcpChat(body);
+  }
+
   return fetch(OPENROUTER_CHAT_ENDPOINT, {
     method: 'POST',
     headers: buildOpenRouterHeaders(apiKey),

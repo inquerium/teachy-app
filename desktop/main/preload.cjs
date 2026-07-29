@@ -46,6 +46,30 @@ contextBridge.exposeInMainWorld('teachy', {
     ipcRenderer.send('telemetry:record', eventName, fields ?? {});
   },
 
+  /**
+   * Borrowed-subscription brain. Lets a learner who already pays for Claude Pro
+   * or ChatGPT Plus use that instead of buying OpenRouter credits. The adapter is
+   * a child process, so every one of these is a main-process round trip.
+   */
+  acp: {
+    listRuntimes: () => ipcRenderer.invoke('acp:list-runtimes'),
+    openHarnessFolder: () => ipcRenderer.invoke('acp:open-harness-folder'),
+    probe: (runtimeId) => ipcRenderer.invoke('acp:probe', runtimeId),
+    prompt: (request) => ipcRenderer.invoke('acp:prompt', request),
+    setAllowTools: (allowTools) => ipcRenderer.invoke('acp:set-allow-tools', allowTools),
+    installAdapter: (runtimeId) => ipcRenderer.invoke('acp:install-adapter', runtimeId),
+    installVendor: (runtimeId) => ipcRenderer.invoke('acp:install-vendor', runtimeId),
+    signIn: (runtimeId) => ipcRenderer.invoke('acp:sign-in', runtimeId),
+    openDocs: (runtimeId) => ipcRenderer.invoke('acp:open-docs', runtimeId),
+    teardown: () => ipcRenderer.invoke('acp:teardown'),
+    /** Subscribes to streamed text deltas. Returns an unsubscribe function. */
+    onChunk(listener) {
+      const ipcListener = (_event, payload) => listener(payload);
+      ipcRenderer.on('acp:chunk', ipcListener);
+      return () => ipcRenderer.removeListener('acp:chunk', ipcListener);
+    },
+  },
+
   /** Notch window placement — manual drag and preset positioning. */
   notch: {
     moveBy(dx, dy) {

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTeachyConfig } from '../state/useTeachyConfig';
 import { DEFAULT_CHAT_MODEL } from '../state/models';
 import { OPENROUTER_MODEL_OPTIONS } from '../state/openRouterModels';
+import { AcpBrainSection } from './AcpBrainSection';
 import './tabs.css';
 
 const PLACEMENT_OPTIONS = [
@@ -70,6 +71,8 @@ export function SettingsTab({ onAskQuestion, onOpenKeySetup }: SettingsTabProps)
           </button>
         </div>
       </section>
+
+      <AcpBrainSection />
 
       <section>
         <div className="section-label">AI Brain</div>

@@ -17,6 +17,12 @@ class ClaudeAPI {
     /// When true, calls OpenRouter directly with the user's API key (no proxy).
     private var useDirectAPI: Bool { TeachyAPIKeyStore.isConfigured }
 
+    /// When true, no HTTP happens at all — the request goes to an ACP adapter over
+    /// stdio, which answers from a Claude Pro or ChatGPT subscription the learner
+    /// already pays for. Checked first everywhere, so it wins over both the proxy
+    /// and the direct-key path.
+    private var useACP: Bool { ACPBrainStore.isActive }
+
     /// The effective URL — OpenRouter direct or proxy.
     private var effectiveURL: URL {
         if useDirectAPI {
@@ -179,6 +185,8 @@ class ClaudeAPI {
         Self.tlsWarmupLock.unlock()
 
         guard shouldStartTLSWarmup else { return }
+        // Nothing to warm when the brain is a local subprocess.
+        guard !useACP else { return }
 
         guard var warmupURLComponents = URLComponents(url: effectiveURL, resolvingAgainstBaseURL: false) else {
             return
@@ -210,9 +218,20 @@ class ClaudeAPI {
         systemPrompt: String,
         conversationHistory: [(userPlaceholder: String, assistantResponse: String)] = [],
         userPrompt: String,
-        onTextChunk: @MainActor @Sendable (String) -> Void
+        onTextChunk: @escaping @MainActor @Sendable (String) -> Void
     ) async throws -> (text: String, duration: TimeInterval) {
         let startTime = Date()
+
+        if useACP {
+            let text = try await ACPBrain.shared.complete(
+                systemPrompt: systemPrompt,
+                userPrompt: userPrompt,
+                images: images,
+                conversationHistory: conversationHistory,
+                onDelta: { accumulatedText in await onTextChunk(accumulatedText) }
+            )
+            return (text: text, duration: Date().timeIntervalSince(startTime))
+        }
 
         var request = makeAPIRequest()
 
@@ -342,6 +361,16 @@ class ClaudeAPI {
     ) async throws -> (text: String, duration: TimeInterval) {
         let startTime = Date()
 
+        if useACP {
+            let text = try await ACPBrain.shared.complete(
+                systemPrompt: systemPrompt,
+                userPrompt: userPrompt,
+                images: images,
+                conversationHistory: conversationHistory
+            )
+            return (text: text, duration: Date().timeIntervalSince(startTime))
+        }
+
         var request = makeAPIRequest()
 
         var messages: [[String: Any]] = []
@@ -455,6 +484,33 @@ class ClaudeAPI {
         screenshotHeightInPixels: Int = 0,
         modelID: String
     ) async throws -> String {
+        if useACP {
+            // Same grid annotation as the HTTP path — the prompt tells the model to
+            // reference grid cells, so an unannotated screenshot would make the
+            // instructions describe something that isn't in the image.
+            var acpImages: [(data: Data, label: String)] = []
+            if let rawJPEGData = imageJPEGData {
+                let annotatedImageData = ScreenGridAnnotationUtility.annotateScreenshotForModel(
+                    originalJPEGData: rawJPEGData,
+                    screenshotWidthInPixels: screenshotWidthInPixels,
+                    screenshotHeightInPixels: screenshotHeightInPixels,
+                    mouseOutlinePointsInScreenshotSpace: [],
+                    highlightedGridCellLabels: []
+                ) ?? rawJPEGData
+
+                let dimensionInfo = screenshotWidthInPixels > 0
+                    ? " (image dimensions: \(screenshotWidthInPixels)x\(screenshotHeightInPixels) pixels, grid overlay: columns A-T, rows 1-12)"
+                    : ""
+                acpImages.append((data: annotatedImageData, label: (imageLabel ?? "") + dimensionInfo))
+            }
+
+            return try await ACPBrain.shared.complete(
+                systemPrompt: systemPrompt,
+                userPrompt: userPrompt,
+                images: acpImages
+            )
+        }
+
         // Use the agent completions endpoint (not the /chat companion endpoint) because
         // the worker forwards the full request body on that route, including custom fields
         // like `reasoning` that the /chat route doesn't pass through.
@@ -575,6 +631,13 @@ class ClaudeAPI {
         userPrompt: String,
         maxTokens: Int = 2048
     ) async throws -> String {
+        if useACP {
+            return try await ACPBrain.shared.complete(
+                systemPrompt: systemPrompt,
+                userPrompt: userPrompt
+            )
+        }
+
         var request = makeAPIRequest()
 
         let messages: [[String: Any]] = [

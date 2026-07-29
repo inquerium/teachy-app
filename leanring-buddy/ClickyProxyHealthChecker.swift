@@ -22,6 +22,17 @@ enum ClickyProxyHealthChecker {
     }
 
     static func fetchHealth() async -> HealthResult {
+        // Borrowed-subscription mode — the brain is a local subprocess, so there is
+        // no proxy and no OpenRouter key to check. Without this branch a learner on
+        // Claude Pro with no OpenRouter key gets told Teachy has no AI backend.
+        if ACPBrainStore.isActive {
+            return HealthResult(
+                isReachable: true,
+                isOpenRouterConfigured: true,
+                serviceName: "acp-\(ACPBrainStore.selectedRuntimeID)"
+            )
+        }
+
         // Direct API mode — user has configured their own key, no proxy needed
         if TeachyAPIKeyStore.isConfigured {
             return HealthResult(
