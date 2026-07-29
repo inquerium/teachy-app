@@ -6,7 +6,7 @@
  * step silently reports zero, which reads as "nobody reached it" rather than
  * "nobody logged it". That is the worst kind of wrong number: confident.
  *
- * The main process sanitises everything anyway (electron/telemetry.cjs), so this
+ * The main process sanitises everything anyway (main/telemetry.cjs), so this
  * is ergonomics and consistency, not the privacy boundary.
  */
 

@@ -138,7 +138,11 @@ function buildTeachyTrayImage() {
  */
 function createTrayIcon() {
   trayIcon = new Tray(buildTeachyTrayImage());
-  trayIcon.setToolTip('Teachy — hold Ctrl+Alt to talk');
+  trayIcon.setToolTip(
+    process.platform === 'darwin'
+      ? 'Teachy — Ctrl+Option+Space to talk (or type in Ask)'
+      : 'Teachy — hold Ctrl+Alt to talk',
+  );
 
   trayIcon.setContextMenu(
     Menu.buildFromTemplate([
@@ -371,7 +375,7 @@ ipcMain.on('overlay:command', (_event, command) => {
   overlayWindow.webContents.send('overlay:state', command);
 });
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   sidecar.start();
   for (const eventName of ['ready', 'ptt-pressed', 'ptt-released', 'ptt-error', 'transcript']) {
     forwardSidecarEventToRenderer(eventName);
@@ -379,6 +383,29 @@ app.whenReady().then(() => {
   createNotchWindow();
   createOverlayWindow();
   createTrayIcon();
+
+  // One-shot CI/agent smoke: capture a frame, log size, quit.
+  if (process.env.TEACHY_MAC_SMOKE === '1') {
+    try {
+      const shot = await sidecar.send('capture-screen', {});
+      const jpegLength =
+        typeof shot?.jpegBase64 === 'string' ? shot.jpegBase64.length : 0;
+      console.log(
+        `[smoke] capture-screen ok width=${shot?.width ?? '?'} height=${shot?.height ?? '?'} b64=${jpegLength}`,
+      );
+      console.log('TEACHY_MAC_SMOKE_PASS');
+      app.quit();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error('[smoke] capture-screen failed', message);
+      if (/Screen Recording|No screen sources/i.test(message)) {
+        console.log('TEACHY_MAC_SMOKE_NEED_PERMISSION');
+        app.exit(2);
+        return;
+      }
+      app.exit(1);
+    }
+  }
 });
 
 app.on('before-quit', () => {

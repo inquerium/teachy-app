@@ -38,10 +38,10 @@ export function SettingsTab({ onAskQuestion, onOpenKeySetup }: SettingsTabProps)
       <div className="glass-card settings-card">
         <div className="hotkey-row">
           <span>Hold</span>
-          <span className="keycap">Ctrl</span>
+          <span className="keycap">{typeof navigator !== 'undefined' && /Mac|iPhone|iPod|iPad/.test(navigator.platform) ? 'Ctrl' : 'Ctrl'}</span>
           <span>+</span>
-          <span className="keycap">Alt</span>
-          <span>and talk about your screen</span>
+          <span className="keycap">{typeof navigator !== 'undefined' && /Mac|iPhone|iPod|iPad/.test(navigator.platform) ? 'Option' : 'Alt'}</span>
+          <span>+ Space and talk (or type below)</span>
         </div>
       </div>
 

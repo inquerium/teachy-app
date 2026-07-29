@@ -3,19 +3,23 @@ const path = require('node:path');
 const fs = require('node:fs');
 const readline = require('node:readline');
 const { app } = require('electron');
+const { MacSidecarHost } = require('./macHost.cjs');
 
 /**
- * Owns the Teachy.Sidecar child process — the C# layer that does everything
- * Electron cannot: UI Automation, the global push-to-talk hook, screen capture
- * with the model-facing grid, synthesized input, SAPI speech, and DPAPI key
- * storage.
+ * Owns the OS bridge the renderer talks to.
  *
- * Protocol is newline-delimited JSON both ways. Commands get a reply keyed by
- * id; the sidecar also pushes unsolicited events (push-to-talk, transcripts).
+ * On Windows that is Teachy.Sidecar.exe (C#). On macOS it is an in-process
+ * MacSidecarHost that speaks the same command/event surface so the React UI
+ * stays identical across platforms.
+ *
+ * Protocol is newline-delimited JSON both ways on Windows. Commands get a reply
+ * keyed by id; the sidecar also pushes unsolicited events (push-to-talk,
+ * transcripts).
  */
 class SidecarBridge {
   constructor() {
     this.childProcess = null;
+    this.macHost = null;
     this.nextRequestId = 1;
     this.pendingRequests = new Map();
     this.eventListeners = new Map();
@@ -60,6 +64,25 @@ class SidecarBridge {
 
   start() {
     this.isShuttingDown = false;
+
+    if (process.platform === 'darwin') {
+      this.macHost = new MacSidecarHost();
+      // Forward Mac host events into the same listener map Windows uses.
+      for (const eventName of ['ready', 'ptt-pressed', 'ptt-released', 'ptt-error', 'transcript']) {
+        this.macHost.on(eventName, (payload) => {
+          const listeners = this.eventListeners.get(eventName);
+          if (!listeners) {
+            return;
+          }
+          for (const listener of listeners) {
+            listener(payload);
+          }
+        });
+      }
+      this.macHost.start();
+      return;
+    }
+
     const executablePath = this.resolveExecutablePath();
 
     this.childProcess = spawn(executablePath, [], {
@@ -176,6 +199,10 @@ class SidecarBridge {
    * silently replaying something like record-goal-completed would double-count.
    */
   async send(command, args = {}) {
+    if (this.macHost) {
+      return this.macHost.send(command, args);
+    }
+
     if (!this.childProcess) {
       await this.waitForRunningSidecar();
     }
@@ -220,6 +247,10 @@ class SidecarBridge {
     if (this.restartTimer) {
       clearTimeout(this.restartTimer);
       this.restartTimer = null;
+    }
+    if (this.macHost) {
+      this.macHost.stop();
+      this.macHost = null;
     }
     if (this.childProcess) {
       // Closing stdin is the sidecar's shutdown signal.

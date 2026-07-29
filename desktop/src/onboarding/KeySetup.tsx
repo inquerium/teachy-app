@@ -326,12 +326,23 @@ export function KeySetup({ onSaveKey, onClose, hasExistingKey }: KeySetupProps) 
           </p>
           <ul className="key-setup-next-list">
             <li>
-              Hold <span className="key-setup-keycap">Ctrl</span> +{' '}
-              <span className="key-setup-keycap">Alt</span> and talk about whatever is on screen.
+              {typeof navigator !== 'undefined' && /Mac|iPhone|iPod|iPad/.test(navigator.platform) ? (
+                <>
+                  Press <span className="key-setup-keycap">Ctrl</span> +{' '}
+                  <span className="key-setup-keycap">Option</span> +{' '}
+                  <span className="key-setup-keycap">Space</span> to talk about whatever is on screen
+                  (or type in Ask Teachy).
+                </>
+              ) : (
+                <>
+                  Hold <span className="key-setup-keycap">Ctrl</span> +{' '}
+                  <span className="key-setup-keycap">Alt</span> and talk about whatever is on screen.
+                </>
+              )}
             </li>
             <li>
-              Windows will ask for microphone and screen access the first time — allow both so Teachy
-              can hear you and see what you are building.
+              Allow microphone and screen access the first time — Teachy needs both to hear you and
+              see what you are building.
             </li>
             <li>Open Learn and start a course when you are ready; Teachy coaches you live.</li>
           </ul>

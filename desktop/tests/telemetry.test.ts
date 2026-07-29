@@ -35,7 +35,7 @@ beforeEach(() => {
   previousTeachyHome = process.env.TEACHY_HOME;
   temporaryHome = fs.mkdtempSync(path.join(os.tmpdir(), 'teachy-telemetry-'));
   process.env.TEACHY_HOME = temporaryHome;
-  telemetry = require('../electron/telemetry.cjs') as TelemetryModule;
+  telemetry = require('../main/telemetry.cjs') as TelemetryModule;
 });
 
 afterEach(() => {
