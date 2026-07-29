@@ -5,6 +5,7 @@ const { spawn } = require('node:child_process');
 const { app, desktopCapturer, screen, shell, globalShortcut, clipboard, safeStorage } = require('electron');
 const catalogSync = require('./catalogSync.cjs');
 const brainService = require('./brainService.cjs');
+const machineProbe = require('./machineProbe.cjs');
 
 /**
  * In-process macOS stand-in for Teachy.Sidecar.exe.
@@ -168,6 +169,8 @@ class MacSidecarHost {
         return brainService.upsertCatalogIntoBrain(catalogSync.getToolCatalog());
       })
       .then((upsert) => console.log('[mac-host] brain catalog upsert:', JSON.stringify(upsert)))
+      .then(() => machineProbe.probeIfStale(brainService))
+      .then((probe) => console.log('[mac-host] machine probe:', JSON.stringify(probe)))
       .catch((syncError) => console.error('[mac-host] catalog/brain sync failed:', syncError.message));
   }
 
@@ -382,6 +385,12 @@ class MacSidecarHost {
 
       case 'brain-status':
         return brainService.getStatus();
+
+      case 'probe-machine':
+        return machineProbe.runProbe(brainService);
+
+      case 'get-machine-inventory':
+        return machineProbe.getMachineInventory();
 
       case 'search-brain':
         return brainService.searchBrain(String(commandArguments.query ?? ''));
