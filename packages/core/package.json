@@ -1,0 +1,38 @@
+{
+  "name": "@teachy/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Teachy's shared engine \u2014 Electron main process, platform capabilities, and the React renderer. Edition-agnostic.",
+  "main": "main/index.cjs",
+  "exports": {
+    ".": "./main/index.cjs",
+    "./main": "./main/index.cjs",
+    "./main/*": "./main/*",
+    "./vite": "./vite/defineTeachyConfig.mjs",
+    "./src/*": "./src/*",
+    "./index.html": "./index.html",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "verify": "npm run typecheck && npm run test",
+    "sidecar:build": "dotnet build ../../windows/Teachy.Sidecar/Teachy.Sidecar.csproj -c Release --nologo",
+    "sidecar:test": "dotnet test ../../windows/Teachy.Platform.Tests/Teachy.Platform.Tests.csproj --nologo"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5.1.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "^33.2.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.3",
+    "vitest": "^3.2.7"
+  }
+}

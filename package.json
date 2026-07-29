@@ -1,0 +1,20 @@
+{
+  "name": "teachy",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Teachy — open-source teaching companion. Workspace root: shared core plus the B2C edition.",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "verify": "npm run verify --workspace @teachy/core && npm run verify --workspace @teachy/b2c",
+    "dev": "npm run dev --workspace @teachy/b2c",
+    "start": "npm run start --workspace @teachy/b2c",
+    "build": "npm run build --workspace @teachy/b2c",
+    "test": "npm run test --workspace @teachy/core"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

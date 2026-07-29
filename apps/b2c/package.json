@@ -1,0 +1,62 @@
+{
+  "name": "@teachy/b2c",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Teachy — the free, open-source edition. Courses, branding and policy only; the engine is @teachy/core.",
+  "main": "main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "start": "node ../../packages/core/scripts/startElectron.mjs",
+    "dev:electron": "npm run build && npm run start",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "verify": "npm run typecheck && npm run test && npm run build",
+    "dist:win": "npm run build && electron-builder --win",
+    "dist:mac": "npm run build && electron-builder --mac"
+  },
+  "dependencies": {
+    "@teachy/core": "*"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^26.0.0",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.3",
+    "vitest": "^3.2.7"
+  },
+  "build": {
+    "appId": "ai.teachy.b2c",
+    "productName": "Teachy",
+    "directories": {
+      "output": "dist-installers"
+    },
+    "files": [
+      "dist/**/*",
+      "main.cjs",
+      "edition/**/*",
+      "package.json",
+      "node_modules/@teachy/core/main/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "../../windows/Teachy.Sidecar/bin/Release/net8.0-windows",
+        "to": "sidecar",
+        "filter": ["**/*"]
+      }
+    ],
+    "win": {
+      "target": ["nsis"],
+      "artifactName": "Teachy-Setup-${version}.${ext}"
+    },
+    "mac": {
+      "target": ["dmg"],
+      "artifactName": "Teachy-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}
