@@ -3,6 +3,15 @@ import { BUNDLED_COURSES } from '../data/courseCatalog';
 import type { CourseProgressEntry } from '../state/useCourseSession';
 import './tabs.css';
 
+interface SkillNodeRecord {
+  id: string;
+  skillName: string;
+  proficiencyLevel: string;
+  completedGoals: number;
+  totalGoals: number;
+  lastPracticedUtc: string;
+}
+
 interface SkillRow {
   courseTitle: string;
   completedGoals: number;
@@ -12,13 +21,43 @@ interface SkillRow {
   lastPracticed: string;
 }
 
+function formatPracticedDate(isoDate: string): string {
+  return new Date(isoDate).toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
 export function SkillsTab() {
   const [skills, setSkills] = useState<SkillRow[]>([]);
 
   useEffect(() => {
     void (async () => {
       try {
-        const allProgress = await window.teachy?.invoke<Record<string, CourseProgressEntry>>('get-progress');
+        // Prefer the persisted learner-model skill nodes when the sidecar has them.
+        const learnerModel = await window.teachy?.invoke<{ skillNodes?: SkillNodeRecord[] }>(
+          'get-learner-model',
+        );
+        if (learnerModel?.skillNodes && learnerModel.skillNodes.length > 0) {
+          setSkills(
+            learnerModel.skillNodes.map((skillNode) => ({
+              courseTitle: skillNode.skillName,
+              completedGoals: skillNode.completedGoals,
+              totalGoals: skillNode.totalGoals,
+              proficiencyLabel: skillNode.proficiencyLevel,
+              progressFraction: Math.min(
+                1,
+                Math.max(0, skillNode.completedGoals / Math.max(1, skillNode.totalGoals)),
+              ),
+              lastPracticed: formatPracticedDate(skillNode.lastPracticedUtc),
+            })),
+          );
+          return;
+        }
+
+        const allProgress = await window.teachy?.invoke<Record<string, CourseProgressEntry>>(
+          'get-progress',
+        );
         if (!allProgress) return;
 
         const rows: SkillRow[] = [];
@@ -34,17 +73,13 @@ export function SkillsTab() {
               : progress.completedGoals >= progress.totalGoals / 2
                 ? 'developing'
                 : 'learning';
-            const lastPracticed = new Date(progress.lastActivityUtc).toLocaleDateString(undefined, {
-              month: 'short',
-              day: 'numeric',
-            });
             rows.push({
               courseTitle: course.title,
               completedGoals: progress.completedGoals,
               totalGoals: progress.totalGoals,
               proficiencyLabel,
               progressFraction,
-              lastPracticed,
+              lastPracticed: formatPracticedDate(progress.lastActivityUtc),
             });
           }
         }
@@ -78,10 +113,7 @@ export function SkillsTab() {
             <span className="skill-proficiency-label">{skill.proficiencyLabel}</span>
           </div>
           <div className="skill-progress-track">
-            <div
-              className="skill-progress-fill"
-              style={{ width: `${skill.progressFraction * 100}%` }}
-            />
+            <div className="skill-progress-fill" style={{ width: `${skill.progressFraction * 100}%` }} />
           </div>
           <div className="skill-card-meta">
             {skill.completedGoals} of {skill.totalGoals} goals · last practiced {skill.lastPracticed}

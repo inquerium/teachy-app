@@ -1,0 +1,89 @@
+[
+  {
+    "id": "vapi",
+    "displayName": "Vapi",
+    "url": "https://vapi.ai",
+    "triggerKeywords": [
+      "phone agent",
+      "voice agent",
+      "voice ai",
+      "ai that can talk",
+      "ai that talks to",
+      "call center ai",
+      "ai receptionist",
+      "outbound calling",
+      "inbound calling",
+      "talk to humans",
+      "talk to customers on the phone",
+      "build a voice assistant",
+      "answer customers",
+      "customer phone",
+      "phone ai",
+      "voice bot"
+    ],
+    "whyWePickThis": "Teachy's default for anything that talks to humans on a phone or as a voice agent — real calls, not a chatbot demo.",
+    "knowledgeBrief": "Vapi (vapi.ai) is a developer platform for building voice AI agents that can make and receive real phone calls (or run as in-browser/in-app voice assistants). Getting started: sign up, land in the dashboard, create an Assistant — system prompt/first message, LLM, voice/TTS, transcriber — then test in-browser or provision a number (Vapi or Twilio). API keys live under account/settings."
+  },
+  {
+    "id": "vercel",
+    "displayName": "Vercel",
+    "url": "https://vercel.com",
+    "triggerKeywords": [
+      "deploy website",
+      "deploy my website",
+      "deploy the website",
+      "deploy a website",
+      "deploy my site",
+      "deploy the site",
+      "deploy site",
+      "host my website",
+      "host my site",
+      "ship the site",
+      "put it online",
+      "publish website",
+      "publish my site",
+      "deploy to production",
+      "vercel",
+      "next.js deploy",
+      "hosting for website",
+      "live url for my site"
+    ],
+    "whyWePickThis": "Teachy's default for getting a website live — git push, preview URLs, production domain without babysitting servers.",
+    "knowledgeBrief": "Vercel hosts front-end and full-stack web apps (especially Next.js) with git-connected deploys. Typical path: sign in with GitHub/GitLab/Bitbucket, import the repo, framework auto-detected, get a .vercel.app URL, then add a custom domain when ready. Env vars and production vs preview are in Project Settings."
+  },
+  {
+    "id": "claude-code",
+    "displayName": "Claude Code",
+    "url": "https://claude.com/claude-code",
+    "triggerKeywords": [
+      "claude code",
+      "coding agent",
+      "ai that writes code",
+      "build an app with ai",
+      "code with ai",
+      "ai that codes",
+      "let ai write the code",
+      "ai developer",
+      "ai programmer",
+      "have ai build it"
+    ],
+    "whyWePickThis": "Teachy's default when they want an agent in the terminal writing and running real project code.",
+    "knowledgeBrief": "Claude Code is Anthropic's terminal coding agent. You describe what you want in the project folder; it reads the codebase, edits files, runs commands, and reports back. Scope one task per message, name files when you know them, state acceptance criteria, paste errors verbatim."
+  },
+  {
+    "id": "cursor",
+    "displayName": "Cursor",
+    "url": "https://cursor.com",
+    "triggerKeywords": [
+      "cursor",
+      "ai code editor",
+      "ai ide",
+      "cursor editor",
+      "cursor app",
+      "ai editor for coding",
+      "cursor ai"
+    ],
+    "whyWePickThis": "Teachy's default AI IDE — chat and inline edits inside a full editor with project context.",
+    "knowledgeBrief": "Cursor is an AI code editor (VS Code–based). Use @file or @symbol to pin context, keep asks to one clear change, review the diff before Accept, paste errors verbatim."
+  }
+]

@@ -2,20 +2,22 @@
   "name": "teachy-desktop",
   "version": "0.1.0",
   "private": true,
-  "description": "Teachy for Windows — Electron + React shell (Teachy Green identity).",
-  "main": "electron/main.cjs",
+  "description": "Teachy desktop — Electron + React shell (Windows sidecar / Mac host).",
+  "main": "main/main.cjs",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "start": "electron .",
-    "dev:electron": "vite build && electron .",
+    "start": "node scripts/startElectron.mjs",
+    "start:mac": "node scripts/startElectron.mjs",
+    "dev:electron": "vite build && node scripts/startElectron.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "app:stop": "node scripts/stopRunningApp.mjs",
     "sidecar:build": "npm run app:stop && dotnet build ../windows/Teachy.Sidecar/Teachy.Sidecar.csproj -c Release --nologo",
     "sidecar:test": "dotnet test ../windows/Teachy.Platform.Tests/Teachy.Platform.Tests.csproj --nologo",
-    "verify": "npm run sidecar:build && npm run sidecar:test && npm run typecheck && npm run test && npm run build",
+    "verify": "npm run typecheck && npm run test && npm run build",
+    "verify:win": "npm run sidecar:build && npm run sidecar:test && npm run verify",
     "dist:win": "vite build && electron-builder --win"
   },
   "devDependencies": {
@@ -41,7 +43,7 @@
     },
     "files": [
       "dist/**/*",
-      "electron/**/*",
+      "main/**/*",
       "package.json"
     ],
     "extraResources": [

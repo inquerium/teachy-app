@@ -1,21 +1,13 @@
 import { useState } from 'react';
 import { useTeachyConfig } from '../state/useTeachyConfig';
 import { DEFAULT_CHAT_MODEL } from '../state/models';
+import { OPENROUTER_MODEL_OPTIONS } from '../state/openRouterModels';
 import './tabs.css';
 
 const PLACEMENT_OPTIONS = [
   { id: 'TopLeft', label: 'Top left' },
   { id: 'TopCenter', label: 'Top center' },
   { id: 'TopRight', label: 'Top right' },
-] as const;
-
-const MODEL_OPTIONS = [
-  { id: 'google/gemini-2.5-flash', label: 'Gemini 2.5 Flash', subtitle: 'Vision + tools · free default' },
-  { id: 'anthropic/claude-sonnet-4.6', label: 'Claude Sonnet 4.6', subtitle: 'Smartest tutor · needs your own key' },
-  { id: 'anthropic/claude-haiku-4.5', label: 'Claude Haiku 4.5', subtitle: 'Fast + sharp · needs your own key' },
-  { id: 'google/gemma-4-26b-a4b-it', label: 'Gemma 4 26B', subtitle: 'Vision + tools · cheaper' },
-  { id: 'google/gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash Lite', subtitle: 'Vision + tools · fast' },
-  { id: 'qwen/qwen3-vl-30b-a3b-instruct', label: 'Qwen3 VL 30B', subtitle: 'Vision + tools' },
 ] as const;
 
 interface SettingsTabProps {
@@ -37,19 +29,19 @@ export function SettingsTab({ onAskQuestion, onOpenKeySetup }: SettingsTabProps)
     onAskQuestion(trimmedQuestion);
   }
 
-  const currentModelLabel = MODEL_OPTIONS.find(
+  const currentModelLabel = OPENROUTER_MODEL_OPTIONS.find(
     (modelOption) => modelOption.id === config?.chatModel,
-  )?.label ?? MODEL_OPTIONS[0].label;
+  )?.label ?? OPENROUTER_MODEL_OPTIONS[0].label;
 
   return (
     <div className="settings-stack">
       <div className="glass-card settings-card">
         <div className="hotkey-row">
           <span>Hold</span>
-          <span className="keycap">Ctrl</span>
+          <span className="keycap">{typeof navigator !== 'undefined' && /Mac|iPhone|iPod|iPad/.test(navigator.platform) ? 'Ctrl' : 'Ctrl'}</span>
           <span>+</span>
-          <span className="keycap">Alt</span>
-          <span>and talk about your screen</span>
+          <span className="keycap">{typeof navigator !== 'undefined' && /Mac|iPhone|iPod|iPad/.test(navigator.platform) ? 'Option' : 'Alt'}</span>
+          <span>+ Space and talk (or type below)</span>
         </div>
       </div>
 
@@ -99,7 +91,7 @@ export function SettingsTab({ onAskQuestion, onOpenKeySetup }: SettingsTabProps)
             value={config?.chatModel ?? DEFAULT_CHAT_MODEL}
             onChange={(changeEvent) => void updateConfig({ chatModel: changeEvent.target.value })}
           >
-            {MODEL_OPTIONS.map((modelOption) => (
+            {OPENROUTER_MODEL_OPTIONS.map((modelOption) => (
               <option key={modelOption.id} value={modelOption.id}>
                 {modelOption.label} — {modelOption.subtitle}
               </option>

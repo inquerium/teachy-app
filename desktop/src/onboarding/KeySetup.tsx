@@ -324,10 +324,28 @@ export function KeySetup({ onSaveKey, onClose, hasExistingKey }: KeySetupProps) 
               : 'Your key works. '}
             Teachy can see your screen and coach you now.
           </p>
-          <p className="muted">
-            Hold <span className="key-setup-keycap">Ctrl</span> +{' '}
-            <span className="key-setup-keycap">Alt</span> any time and just talk.
-          </p>
+          <ul className="key-setup-next-list">
+            <li>
+              {typeof navigator !== 'undefined' && /Mac|iPhone|iPod|iPad/.test(navigator.platform) ? (
+                <>
+                  Press <span className="key-setup-keycap">Ctrl</span> +{' '}
+                  <span className="key-setup-keycap">Option</span> +{' '}
+                  <span className="key-setup-keycap">Space</span> to talk about whatever is on screen
+                  (or type in Ask Teachy).
+                </>
+              ) : (
+                <>
+                  Hold <span className="key-setup-keycap">Ctrl</span> +{' '}
+                  <span className="key-setup-keycap">Alt</span> and talk about whatever is on screen.
+                </>
+              )}
+            </li>
+            <li>
+              Allow microphone and screen access the first time — Teachy needs both to hear you and
+              see what you are building.
+            </li>
+            <li>Open Learn and start a course when you are ready; Teachy coaches you live.</li>
+          </ul>
           <div className="key-setup-actions">
             <button type="button" className="key-setup-primary" onClick={onClose}>
               Start building

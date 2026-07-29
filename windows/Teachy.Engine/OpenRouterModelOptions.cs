@@ -65,6 +65,13 @@ public static class OpenRouterModelOptions
             Subtitle = "Vision + tools",
             SupportsVision = true,
         },
+        new OpenRouterModelOption
+        {
+            ModelIdentifier = "deepseek/deepseek-v4-flash",
+            DisplayName = "DeepSeek V4 Flash",
+            Subtitle = "Tools only · auto-upgrades for screen",
+            SupportsVision = false,
+        },
     };
 
     /// <summary>Key-aware default, mirroring OpenRouterModelOptions.defaultModelID on macOS.</summary>

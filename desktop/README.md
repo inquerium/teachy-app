@@ -1,6 +1,7 @@
-# Teachy for Windows — Electron shell
+# Teachy desktop — Electron shell
 
-Rebuild of the Windows client as Electron + React, replacing the WPF version.
+Cross-platform Electron + React coach UI. Windows uses the C# sidecar; macOS uses
+an in-process Mac host (`main/macHost.cjs`) with the same command surface.
 
 ## Why the rewrite
 
@@ -31,18 +32,20 @@ Two corrections already caught by re-reading the Swift rather than eyeballing:
 
 | Piece | Role |
 |-------|------|
-| `electron/main.cjs` | Frameless, transparent, always-on-top notch window. Click-through except over real chrome, via the `notch:set-interactive` IPC channel. |
-| `electron/preload.cjs` | Minimal `contextBridge` surface. No Node in the renderer. |
+| `main/main.cjs` | Frameless, transparent, always-on-top notch window. Click-through except over real chrome, via the `notch:set-interactive` IPC channel. |
+| `main/preload.cjs` | Minimal `contextBridge` surface. No Node in the renderer. |
+| `main/macHost.cjs` | macOS in-process host (capture, config, TTS, PTT toggle). |
 | `src/notch/` | Notch shell — exact silhouette, spring-matched open/close, header tabs. |
 | `src/tabs/` | Learn / Portfolio / Skills / Settings. |
-| `../windows/Teachy.Platform` | **Kept.** The verified C# OS layer (UI Automation, SendInput, screen capture + grid, PTT hook, DPAPI, SAPI) becomes a sidecar — Electron cannot do UIA natively, so discarding proven code would be pure waste. |
+| `../windows/Teachy.Platform` | **Kept on Windows.** C# OS layer (UIA, SendInput, capture, PTT, DPAPI, SAPI) as a sidecar. |
 
 ## Run
 
 ```bash
 npm install
 npm run build
-npm start          # Electron
+npm start          # Electron (clears ELECTRON_RUN_AS_NODE if set)
+npm run start:mac  # same entry — Mac host boots on darwin
 npm run dev        # Vite only, for fast UI iteration in a browser
 ```
 

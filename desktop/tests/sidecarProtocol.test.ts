@@ -193,10 +193,14 @@ describeWithSidecar('sidecar protocol', () => {
 });
 
 describe('sidecar build', () => {
-  it('has a Release build to test against', () => {
-    // Guard rather than silent skip: a green run that tested nothing is worse
-    // than a red one. Build with:
-    //   dotnet build windows/Teachy.Sidecar/Teachy.Sidecar.csproj -c Release
-    expect(sidecarIsBuilt, `no sidecar at ${sidecarExecutablePath}`).toBe(true);
-  });
+  it.skipIf(process.platform !== 'win32')(
+    'has a Release build to test against',
+    () => {
+      // Guard rather than silent skip on Windows: a green run that tested nothing
+      // is worse than a red one. Build with:
+      //   dotnet build windows/Teachy.Sidecar/Teachy.Sidecar.csproj -c Release
+      // On macOS/Linux the in-process Mac host replaces the .exe — skip the guard.
+      expect(sidecarIsBuilt, `no sidecar at ${sidecarExecutablePath}`).toBe(true);
+    },
+  );
 });
