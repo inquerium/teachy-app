@@ -21,8 +21,24 @@ import {
   buildLearnerMemoryPromptSection,
   type LearnerMemorySnapshot,
 } from './learnerMemory';
+import {
+  buildMemoryLogPromptSection,
+  buildSoulPromptSection,
+  createMemoryEntry,
+  EMPTY_DURABLE_STATE,
+  type DurableAgentState,
+} from './agentMemory';
+import {
+  advancePlanIfNeeded,
+  buildPlanPromptSection,
+  generateAgentPlan,
+  wantsAutonomousAct,
+  type AgentPlan,
+} from './agentPlan';
+import { runAgentLoop } from './agentLoop';
 
 const MAX_REMEMBERED_TURNS = 20;
+const HEARTBEAT_INTERVAL_MS = 4 * 60 * 1000;
 
 function platformLabelForPrompt(): string {
   if (typeof navigator === 'undefined') {
@@ -32,19 +48,20 @@ function platformLabelForPrompt(): string {
 }
 
 /**
- * The always-on voice loop. Push-to-talk and transcription happen in the OS
- * host; this hook takes the finished transcript and runs the rest of the
- * turn: capture the screen, ask the model, speak the reply, point at the target.
- *
- * Lives in the notch window (one instance) and drives the overlay over IPC.
- * Maintains an on-the-go Ask path + stack lock (C→A hybrid).
+ * Always-on coach loop — OpenClaw-grade for teaching:
+ * SOUL + durable memory + stack lock + plan + think scratchpad + optional hands.
  */
 export function useCompanionLoop(courseTeachBackCallback?: (userAnswer: string) => void) {
   const isHandlingTurnRef = useRef(false);
   const conversationHistoryRef = useRef<ConversationTurn[]>([]);
   const askPathRef = useRef<ActiveAskPath | null>(null);
+  const planRef = useRef<AgentPlan | null>(null);
+  const memoryLogRef = useRef(EMPTY_DURABLE_STATE.memoryLog);
+  const lastUserActivityRef = useRef(Date.now());
 
-  const runCompanionTurnRef = useRef<(userQuestion: string, isUserInitiated: boolean) => Promise<void>>();
+  const runCompanionTurnRef = useRef<
+    (userQuestion: string, isUserInitiated: boolean, isHeartbeat?: boolean) => Promise<void>
+  >();
 
   useEffect(() => {
     const teachy = window.teachy;
@@ -53,6 +70,7 @@ export function useCompanionLoop(courseTeachBackCallback?: (userAnswer: string) 
     }
 
     let restingOverlayMode: 'idle' | 'hidden' = 'idle';
+    let heartbeatTimer: number | undefined;
 
     function setOverlay(mode: string, statusText?: string, bodyText?: string) {
       teachy?.overlay.send({ type: 'set-mode', mode, statusText, bodyText });
@@ -60,6 +78,24 @@ export function useCompanionLoop(courseTeachBackCallback?: (userAnswer: string) 
 
     function restOverlay() {
       setOverlay(restingOverlayMode);
+    }
+
+    async function persistAgentState() {
+      if (!teachy) {
+        return;
+      }
+      const state: DurableAgentState = {
+        askPath: askPathRef.current,
+        plan: planRef.current,
+        conversation: conversationHistoryRef.current.slice(-40),
+        memoryLog: memoryLogRef.current.slice(-80),
+        updatedAt: new Date().toISOString(),
+      };
+      try {
+        await teachy.invoke('set-agent-state', state as unknown as Record<string, unknown>);
+      } catch {
+        // Windows sidecar may not know this command yet — memory still lives in-session.
+      }
     }
 
     void (async () => {
@@ -70,6 +106,24 @@ export function useCompanionLoop(courseTeachBackCallback?: (userAnswer: string) 
       } catch {
         restOverlay();
       }
+
+      try {
+        const durable = await teachy.invoke<DurableAgentState>('get-agent-state');
+        if (durable?.askPath) {
+          askPathRef.current = durable.askPath;
+        }
+        if (durable?.plan) {
+          planRef.current = durable.plan;
+        }
+        if (Array.isArray(durable?.conversation) && durable.conversation.length > 0) {
+          conversationHistoryRef.current = durable.conversation;
+        }
+        if (Array.isArray(durable?.memoryLog)) {
+          memoryLogRef.current = durable.memoryLog;
+        }
+      } catch {
+        // first run / host without persistence
+      }
     })();
 
     function rememberTurn(role: 'user' | 'assistant', text: string) {
@@ -79,11 +133,11 @@ export function useCompanionLoop(courseTeachBackCallback?: (userAnswer: string) 
       }
     }
 
-    async function runCompanionTurn(userQuestion: string, isUserInitiated: boolean) {
-      // A pending course teach-back means THIS user answer is the teach-back —
-      // hand it straight to the course to advance, instead of also running a
-      // generic screen-grounded Q&A turn about their screen (which produced a
-      // confusing double response: an unrelated screen answer, then "next up").
+    async function runCompanionTurn(
+      userQuestion: string,
+      isUserInitiated: boolean,
+      isHeartbeat = false,
+    ) {
       if (isUserInitiated && courseTeachBackCallback) {
         courseTeachBackCallback(userQuestion);
         return;
@@ -93,16 +147,25 @@ export function useCompanionLoop(courseTeachBackCallback?: (userAnswer: string) 
         return;
       }
       isHandlingTurnRef.current = true;
+      if (!isHeartbeat) {
+        lastUserActivityRef.current = Date.now();
+      }
 
       try {
         const apiKey = await teachy!.invoke<string | null>('get-api-key');
         if (!apiKey) {
-          setOverlay('responding', undefined, 'Add your free OpenRouter API key in the Teachy panel first.');
-          window.setTimeout(restOverlay, 6000);
+          if (!isHeartbeat) {
+            setOverlay('responding', undefined, 'Add your free OpenRouter API key in the Teachy panel first.');
+            window.setTimeout(restOverlay, 6000);
+          }
           return;
         }
 
-        setOverlay('thinking', 'looking at your screen…');
+        if (isHeartbeat && !askPathRef.current) {
+          return;
+        }
+
+        setOverlay('thinking', isHeartbeat ? 'checking in…' : 'looking at your screen…');
 
         const capturedScreen = await teachy!.invoke<CapturedScreen>('capture-screen', {
           includeElements: true,
@@ -113,9 +176,40 @@ export function useCompanionLoop(courseTeachBackCallback?: (userAnswer: string) 
         const config = await teachy!.invoke<TeachyConfigSnapshot>('get-config');
         const modelIdentifier = config.chatModel ?? DEFAULT_CHAT_MODEL;
 
-        const matchedTool = matchStackTool(userQuestion);
-        askPathRef.current = advanceAskPath(askPathRef.current, userQuestion, matchedTool);
+        const matchedTool = isHeartbeat ? null : matchStackTool(userQuestion);
+        if (!isHeartbeat) {
+          askPathRef.current = advanceAskPath(askPathRef.current, userQuestion, matchedTool);
+        }
         const lockedTool = resolvePathTool(askPathRef.current) ?? matchedTool;
+
+        // Fresh stack lock → generate a short agent plan once.
+        if (
+          !isHeartbeat &&
+          lockedTool &&
+          askPathRef.current?.stickyTurns === 1 &&
+          !planRef.current
+        ) {
+          try {
+            planRef.current = await generateAgentPlan({
+              apiKey,
+              modelIdentifier,
+              userGoal: askPathRef.current.goalInOneLine,
+              lockedTool,
+            });
+            if (planRef.current) {
+              memoryLogRef.current = [
+                ...memoryLogRef.current,
+                createMemoryEntry(
+                  'plan',
+                  `Plan "${planRef.current.title}" (${planRef.current.steps.length} steps)`,
+                  lockedTool.id,
+                ),
+              ].slice(-80);
+            }
+          } catch {
+            planRef.current = null;
+          }
+        }
 
         let learnerMemorySection = '';
         try {
@@ -125,25 +219,66 @@ export function useCompanionLoop(courseTeachBackCallback?: (userAnswer: string) 
           learnerMemorySection = buildLearnerMemoryPromptSection(null);
         }
 
-        const systemPrompt = buildCompanionSystemPrompt(
-          capturedScreen.width,
-          capturedScreen.height,
-          capturedScreen.elements,
-          capturedScreen.circledGridCells,
-          {
-            platformLabel: platformLabelForPrompt(),
-            lockedTool,
-            overrideNote: askPathRef.current.overrideNote,
-            askPath: askPathRef.current,
-            learnerMemorySection,
-          },
-        );
+        const heartbeatAddendum = isHeartbeat
+          ? `
+
+HEARTBEAT TURN: The learner did not speak. Look at the screen + ACTIVE ASK PATH.
+If they seem stuck mid-path, give ONE short nudge. If they are fine or idle on purpose, reply with exactly HEARTBEAT_OK and nothing else.`
+          : '';
+
+        const systemPrompt =
+          buildCompanionSystemPrompt(
+            capturedScreen.width,
+            capturedScreen.height,
+            capturedScreen.elements,
+            capturedScreen.circledGridCells,
+            {
+              platformLabel: platformLabelForPrompt(),
+              lockedTool,
+              overrideNote: askPathRef.current?.overrideNote ?? null,
+              askPath: askPathRef.current,
+              learnerMemorySection:
+                `${buildSoulPromptSection()}\n${learnerMemorySection}\n${buildMemoryLogPromptSection(memoryLogRef.current)}\n${buildPlanPromptSection(planRef.current)}${heartbeatAddendum}`,
+            },
+          );
+
+        // Autonomous hands when they ask Teachy to do it.
+        if (!isHeartbeat && wantsAutonomousAct(userQuestion)) {
+          setOverlay('thinking', 'doing it with you…');
+          const summary = await runAgentLoop({
+            apiKey,
+            modelIdentifier,
+            userGoal: `${userQuestion}\n\nActive goal: ${askPathRef.current?.goalInOneLine ?? userQuestion}\nLocked tool: ${lockedTool?.displayName ?? 'none'}`,
+            initialScreen: capturedScreen,
+            onNarration: (narration) => {
+              setOverlay('responding', undefined, narration);
+              void teachy!.invoke('speak', { text: narration });
+            },
+          });
+          rememberTurn('user', userQuestion);
+          rememberTurn('assistant', summary);
+          memoryLogRef.current = [
+            ...memoryLogRef.current,
+            createMemoryEntry('act', summary, lockedTool?.id),
+          ].slice(-80);
+          askPathRef.current = askPathRef.current
+            ? recordCoachMove(askPathRef.current, summary)
+            : askPathRef.current;
+          await persistAgentState();
+          setOverlay('responding', undefined, summary);
+          window.setTimeout(restOverlay, 8000);
+          return;
+        }
+
+        const promptUserQuestion = isHeartbeat
+          ? 'HEARTBEAT — check whether I am stuck and nudge only if needed.'
+          : userQuestion;
 
         const fullReplyText = await streamCompanionReply(
           apiKey,
           modelIdentifier,
           systemPrompt,
-          userQuestion,
+          promptUserQuestion,
           capturedScreen.jpegBase64,
           (partialText) => {
             setOverlay('responding', undefined, parseModelReply(partialText).spokenText);
@@ -152,12 +287,46 @@ export function useCompanionLoop(courseTeachBackCallback?: (userAnswer: string) 
         );
 
         const parsedReply = parseModelReply(fullReplyText);
+
+        if (isHeartbeat && /^HEARTBEAT_OK\b/i.test(parsedReply.spokenText.trim())) {
+          memoryLogRef.current = [
+            ...memoryLogRef.current,
+            createMemoryEntry('heartbeat', 'HEARTBEAT_OK'),
+          ].slice(-80);
+          await persistAgentState();
+          restOverlay();
+          return;
+        }
+
         setOverlay('responding', undefined, parsedReply.spokenText);
 
-        rememberTurn('user', userQuestion);
+        if (!isHeartbeat) {
+          rememberTurn('user', userQuestion);
+        }
         rememberTurn('assistant', parsedReply.spokenText);
-        askPathRef.current = applyThinkToAskPath(askPathRef.current, parsedReply.thinkScratchpad);
-        askPathRef.current = recordCoachMove(askPathRef.current, parsedReply.spokenText);
+
+        if (askPathRef.current) {
+          askPathRef.current = applyThinkToAskPath(askPathRef.current, parsedReply.thinkScratchpad);
+          const advanced = advancePlanIfNeeded(
+            askPathRef.current,
+            planRef.current,
+            parsedReply.thinkScratchpad?.next ?? null,
+          );
+          askPathRef.current = advanced.path;
+          planRef.current = advanced.plan;
+          askPathRef.current = recordCoachMove(askPathRef.current, parsedReply.spokenText);
+        }
+
+        memoryLogRef.current = [
+          ...memoryLogRef.current,
+          createMemoryEntry(
+            isHeartbeat ? 'heartbeat' : 'turn',
+            parsedReply.spokenText,
+            lockedTool?.id,
+          ),
+        ].slice(-80);
+
+        await persistAgentState();
 
         void teachy!.invoke('speak', { text: parsedReply.spokenText });
 
@@ -176,14 +345,27 @@ export function useCompanionLoop(courseTeachBackCallback?: (userAnswer: string) 
         const estimatedSpeechSeconds = Math.min(30, Math.max(3, 1.5 + wordCount * 0.38));
         window.setTimeout(restOverlay, estimatedSpeechSeconds * 1000);
       } catch (turnError) {
-        setOverlay('responding', undefined, describeFailureForLearner(turnError, 'answer that'));
-        window.setTimeout(restOverlay, 7000);
+        if (!isHeartbeat) {
+          setOverlay('responding', undefined, describeFailureForLearner(turnError, 'answer that'));
+          window.setTimeout(restOverlay, 7000);
+        }
       } finally {
         isHandlingTurnRef.current = false;
       }
     }
 
     runCompanionTurnRef.current = runCompanionTurn;
+
+    heartbeatTimer = window.setInterval(() => {
+      const idleMs = Date.now() - lastUserActivityRef.current;
+      if (idleMs < HEARTBEAT_INTERVAL_MS - 5_000) {
+        return;
+      }
+      if (!askPathRef.current) {
+        return;
+      }
+      void runCompanionTurn('HEARTBEAT', false, true);
+    }, HEARTBEAT_INTERVAL_MS);
 
     const unsubscribePressed = teachy.on('ptt-pressed', () => {
       setOverlay('listening', 'listening…');
@@ -204,10 +386,13 @@ export function useCompanionLoop(courseTeachBackCallback?: (userAnswer: string) 
         return;
       }
 
-      void runCompanionTurn(transcript.text, true);
+      void runCompanionTurn(transcript.text, true, false);
     });
 
     return () => {
+      if (heartbeatTimer) {
+        window.clearInterval(heartbeatTimer);
+      }
       unsubscribePressed?.();
       unsubscribeError?.();
       unsubscribeTranscript?.();
@@ -216,7 +401,7 @@ export function useCompanionLoop(courseTeachBackCallback?: (userAnswer: string) 
 
   const handleTypedQuestion = useCallback((typedQuestion: string) => {
     if (runCompanionTurnRef.current) {
-      void runCompanionTurnRef.current(typedQuestion, true);
+      void runCompanionTurnRef.current(typedQuestion, true, false);
     }
   }, []);
 

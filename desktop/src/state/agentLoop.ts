@@ -235,7 +235,16 @@ async function executeAgentTool(toolName: string, rawArguments: string): Promise
   try {
     switch (toolName) {
       case 'click_element': {
-        await teachy.invoke('click-element', { elementId: Number(toolArguments.element_id) });
+        const elementId = Number(toolArguments.element_id);
+        const capturedScreen = await window.teachy!.invoke<CapturedScreen>('capture-screen', {
+          includeElements: true,
+        });
+        const element = capturedScreen.elements?.find((entry) => entry.id === elementId);
+        if (element) {
+          await teachy.invoke('click-point', { x: element.centerX, y: element.centerY });
+        } else {
+          await teachy.invoke('click-element', { elementId });
+        }
         return observeAfterAction(`Clicked element ${toolArguments.element_id}.`);
       }
       case 'type_text': {

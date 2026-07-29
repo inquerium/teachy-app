@@ -8,7 +8,7 @@
 
 export const OPENROUTER_CHAT_ENDPOINT = 'https://openrouter.ai/api/v1/chat/completions';
 
-const OPENROUTER_REFERER = 'https://teachy-ashy.vercel.app/';
+const OPENROUTER_REFERER = 'https://teachy-ashy-two.vercel.app/';
 
 export function buildOpenRouterHeaders(apiKey: string): Record<string, string> {
   return {

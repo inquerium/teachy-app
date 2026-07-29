@@ -29,6 +29,10 @@ function progressFilePath() {
   return path.join(teachyHomeDirectory(), 'mac-learner.json');
 }
 
+function agentStateFilePath() {
+  return path.join(teachyHomeDirectory(), 'mac-agent-state.json');
+}
+
 function loadJsonFile(filePath, fallback) {
   try {
     if (fs.existsSync(filePath)) {
@@ -62,6 +66,13 @@ class MacSidecarHost {
       courses: {},
       skillNodes: [],
       portfolio: [],
+    });
+    this.agentState = loadJsonFile(agentStateFilePath(), {
+      askPath: null,
+      plan: null,
+      conversation: [],
+      memoryLog: [],
+      updatedAt: new Date(0).toISOString(),
     });
   }
 
@@ -166,13 +177,61 @@ class MacSidecarHost {
         return [];
 
       case 'click-element':
-      case 'click-point':
-      case 'type-text':
-      case 'press-key':
-      case 'scroll':
-        // Agent "do it for me" tools — stub until Accessibility bridge lands.
-        console.warn(`[mac-host] ${commandName} not implemented yet`);
+        // No AX tree on Mac host yet — fall through to point click if coords given.
+        if (commandArguments.x != null && commandArguments.y != null) {
+          await this.clickAtPoint(Number(commandArguments.x), Number(commandArguments.y));
+          return true;
+        }
+        console.warn('[mac-host] click-element needs Accessibility AX ids — use click-point');
         return true;
+
+      case 'click-point':
+        await this.clickAtPoint(Number(commandArguments.x), Number(commandArguments.y));
+        return true;
+
+      case 'type-text':
+        await this.typeTextViaSystemEvents(String(commandArguments.text ?? ''));
+        return true;
+
+      case 'press-key':
+        await this.pressKeyViaSystemEvents(String(commandArguments.key ?? ''));
+        return true;
+
+      case 'scroll':
+        await this.scrollViaSystemEvents(Number(commandArguments.notches ?? -3));
+        return true;
+
+      case 'get-agent-state':
+        return this.agentState;
+
+      case 'set-agent-state': {
+        this.agentState = {
+          askPath: commandArguments.askPath ?? null,
+          plan: commandArguments.plan ?? null,
+          conversation: Array.isArray(commandArguments.conversation)
+            ? commandArguments.conversation.slice(-40)
+            : [],
+          memoryLog: Array.isArray(commandArguments.memoryLog)
+            ? commandArguments.memoryLog.slice(-80)
+            : [],
+          updatedAt: new Date().toISOString(),
+        };
+        this.saveAgentState();
+        return true;
+      }
+
+      case 'append-memory': {
+        const entry = {
+          at: new Date().toISOString(),
+          kind: String(commandArguments.kind ?? 'turn'),
+          text: String(commandArguments.text ?? '').slice(0, 280),
+          toolId: commandArguments.toolId ?? null,
+        };
+        this.agentState.memoryLog = [...(this.agentState.memoryLog ?? []), entry].slice(-80);
+        this.agentState.updatedAt = entry.at;
+        this.saveAgentState();
+        return entry;
+      }
 
       case 'speak':
         this.speak(String(commandArguments.text ?? ''));
@@ -344,6 +403,89 @@ class MacSidecarHost {
     }
     spawn('killall', ['say'], { stdio: 'ignore' });
     spawn('say', [trimmed], { stdio: 'ignore' });
+  }
+
+  saveAgentState() {
+    saveJsonFileAtomic(agentStateFilePath(), this.agentState);
+  }
+
+  /**
+   * Best-effort Mac "hands" via System Events. Requires Accessibility permission
+   * for Electron/Teachy — same bar OpenClaw needs for desktop control.
+   */
+  runOsascript(source) {
+    return new Promise((resolve, reject) => {
+      const child = spawn('osascript', ['-e', source], { stdio: ['ignore', 'pipe', 'pipe'] });
+      let stderr = '';
+      child.stderr.on('data', (chunk) => {
+        stderr += chunk.toString();
+      });
+      child.on('close', (code) => {
+        if (code === 0) {
+          resolve(true);
+          return;
+        }
+        reject(
+          new Error(
+            stderr.trim() ||
+              'macOS Accessibility blocked the action. Enable Teachy/Electron under Privacy → Accessibility.',
+          ),
+        );
+      });
+    });
+  }
+
+  async clickAtPoint(x, y) {
+    const safeX = Math.round(Number(x));
+    const safeY = Math.round(Number(y));
+    if (!Number.isFinite(safeX) || !Number.isFinite(safeY)) {
+      throw new Error('click-point needs numeric x and y.');
+    }
+    await this.runOsascript(`tell application "System Events" to click at {${safeX}, ${safeY}}`);
+  }
+
+  async typeTextViaSystemEvents(text) {
+    const escaped = String(text).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+    await this.runOsascript(`tell application "System Events" to keystroke "${escaped}"`);
+  }
+
+  async pressKeyViaSystemEvents(keyName) {
+    const keyMap = {
+      enter: 36,
+      return: 36,
+      tab: 48,
+      escape: 53,
+      esc: 53,
+      backspace: 51,
+      delete: 51,
+      space: 49,
+      up: 126,
+      down: 125,
+      left: 123,
+      right: 124,
+      home: 115,
+      end: 119,
+    };
+    const code = keyMap[String(keyName).toLowerCase()];
+    if (code == null) {
+      throw new Error(`Unsupported key "${keyName}".`);
+    }
+    await this.runOsascript(`tell application "System Events" to key code ${code}`);
+  }
+
+  async scrollViaSystemEvents(notches) {
+    const amount = Math.round(Number(notches) || -3);
+    // System Events scroll: positive is up.
+    await this.runOsascript(
+      `tell application "System Events" to scroll area 1 of window 1 of (first process whose frontmost is true)`,
+    ).catch(async () => {
+      // Fallback: arrow keys
+      const key = amount > 0 ? 126 : 125;
+      const times = Math.min(8, Math.abs(amount));
+      for (let index = 0; index < times; index++) {
+        await this.runOsascript(`tell application "System Events" to key code ${key}`);
+      }
+    });
   }
 
   async captureScreen(_includeElements) {

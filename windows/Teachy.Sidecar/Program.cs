@@ -32,6 +32,9 @@ internal static class Program
     /// <summary>Durable per-course progress, so a course survives across days.</summary>
     private static readonly LearnerProgressStore learnerProgress = LearnerProgressStore.Load();
 
+    /// <summary>OpenClaw-style Ask path / plan / memory across sessions.</summary>
+    private static readonly AgentStateStore agentState = AgentStateStore.Load();
+
     /// <summary>Element list from the most recent inspect, so ids the model cites resolve.</summary>
     private static IReadOnlyList<InspectedUiElement> lastInspectedElements = Array.Empty<InspectedUiElement>();
 
@@ -350,6 +353,32 @@ internal static class Program
                     commandArguments["totalGoals"]!.GetValue<int>(),
                     commandArguments["courseTitle"]?.GetValue<string>());
                 return JsonValue.Create(true);
+            }
+
+            case "get-agent-state":
+                return agentState.GetState();
+
+            case "set-agent-state":
+            {
+                // Renderer sends the full durable blob; store as-is (trimmed fields preferred).
+                var nextState = new JsonObject
+                {
+                    ["askPath"] = commandArguments["askPath"]?.DeepClone(),
+                    ["plan"] = commandArguments["plan"]?.DeepClone(),
+                    ["conversation"] = commandArguments["conversation"]?.DeepClone() ?? new JsonArray(),
+                    ["memoryLog"] = commandArguments["memoryLog"]?.DeepClone() ?? new JsonArray(),
+                    ["updatedAt"] = DateTime.UtcNow.ToString("o"),
+                };
+                agentState.SetState(nextState);
+                return JsonValue.Create(true);
+            }
+
+            case "append-memory":
+            {
+                return agentState.AppendMemory(
+                    commandArguments["kind"]?.GetValue<string>() ?? "turn",
+                    commandArguments["text"]?.GetValue<string>() ?? "",
+                    commandArguments["toolId"]?.GetValue<string>());
             }
 
             case "get-screen-info":
