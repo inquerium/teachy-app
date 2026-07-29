@@ -3,18 +3,17 @@ import './lessonHUD.css';
 
 /**
  * The floating teaching HUD — port of the macOS CourseLessonHUDWindow. Shows
- * the active goal, the last coach line, and Hint / Do it for me / I did it.
+ * the active goal, the last coach line, and Hint / I did it.
+ * Teachy never "does it for" the learner — only shows the next move.
  */
 export function LessonHUD({
   session,
   onHint,
-  onDoItForMe,
   onIDidIt,
   onExit,
 }: {
   session: CourseSessionState;
   onHint: () => void;
-  onDoItForMe: () => void;
   onIDidIt: () => void;
   onExit: () => void;
 }) {
@@ -35,9 +34,6 @@ export function LessonHUD({
       <div className="lesson-hud-actions">
         <button type="button" className="hud-button" onClick={onHint} disabled={session.isBusy}>
           Hint
-        </button>
-        <button type="button" className="hud-button is-accent" onClick={onDoItForMe} disabled={session.isBusy}>
-          Do it for me
         </button>
         <button type="button" className="hud-button is-primary" onClick={onIDidIt} disabled={session.isBusy}>
           {session.isAwaitingTeachBack ? 'Skip' : 'I did it'}

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { GOALS_BY_COURSE_ID, type CourseLearningGoal } from '../data/courseGoals';
 import type { CourseCatalogEntry } from '../data/courseCatalog';
 import { verifyCourseGoal } from './courseVerifier';
-import { runAgentLoop } from './agentLoop';
 import {
   buildCompanionSystemPrompt,
   parseModelReply,
@@ -252,54 +251,6 @@ the whole plan. Celebrate real progress briefly, then move.`;
     );
   }, [runCoachTurn]);
 
-  const requestDoItForMe = useCallback(async () => {
-    const teachy = window.teachy;
-    const activeSession = sessionRef.current;
-    if (!teachy || !activeSession || activeSession.isBusy) {
-      return;
-    }
-
-    clearAutoHintTimer();
-    const currentGoal = activeSession.goals[activeSession.currentGoalIndex];
-    const openingLine = "Okay — I'll do this part. Watch what I click.";
-    updateSession((current) => ({ ...current, isBusy: true, coachLine: openingLine }));
-    void teachy.invoke('speak', { text: openingLine });
-
-    try {
-      const apiKey = await teachy.invoke<string | null>('get-api-key');
-      if (!apiKey) {
-        updateSession((current) => ({
-          ...current,
-          isBusy: false,
-          coachLine: 'Add your OpenRouter API key in Settings first.',
-        }));
-        return;
-      }
-
-      const config = await teachy.invoke<TeachyConfigSnapshot>('get-config');
-      const initialScreen = await teachy.invoke<CapturedScreen>('capture-screen', {
-        includeElements: true,
-      });
-
-      const finalSummary = await runAgentLoop({
-        apiKey,
-        modelIdentifier: config.chatModel ?? DEFAULT_CHAT_MODEL,
-        userGoal: `Do this step for the learner in the course "${activeSession.course.title}": ${currentGoal.goal} It is complete when: ${currentGoal.doneWhen ?? 'the learner can see it is done'}.`,
-        initialScreen,
-        onNarration: (narration) => {
-          updateSession((current) => ({ ...current, coachLine: narration }));
-          void teachy.invoke('speak', { text: narration });
-        },
-      });
-
-      updateSession((current) => ({ ...current, isBusy: false, coachLine: finalSummary }));
-    } catch (agentError) {
-      const learnerMessage = describeFailureForLearner(agentError, 'finish that step for you');
-      recordEvent('failure', { step: 'do_it_for_me', failureKind: categoriseFailure(learnerMessage) });
-      updateSession((current) => ({ ...current, isBusy: false, coachLine: learnerMessage }));
-    }
-  }, []);
-
   const advanceToNextGoal = useCallback(
     async (whatWentWell: string) => {
       const teachy = window.teachy;
@@ -435,10 +386,10 @@ the whole plan. Celebrate real progress briefly, then move.`;
         goalFailureCountRef.current += 1;
 
         if (goalFailureCountRef.current >= 2) {
-          // After 2+ failures, offer to do it for them.
+          // After 2+ failures, give a clearer hint — never offer to do it for them.
           const offerLine = verification.suggestedNextAction
-            ? `${verification.suggestedNextAction} — or if you're stuck, press "Do it for me" and I'll handle this step.`
-            : "Not quite there yet — want me to do this one for you? Press \"Do it for me\" and I'll take over.";
+            ? `${verification.suggestedNextAction} Hit Hint if you want another look at this exact screen.`
+            : "Not quite there yet — hit Hint and I'll show you the next move on this screen.";
           updateSession((current) => ({ ...current, coachLine: offerLine }));
           void teachy.invoke('speak', { text: offerLine });
         } else {
@@ -476,5 +427,5 @@ the whole plan. Celebrate real progress briefly, then move.`;
     }
   }, [advanceToNextGoal]);
 
-  return { session, startCourse, exitCourse, requestHint, requestVerification, requestDoItForMe, handleVoiceTeachBackAnswer };
+  return { session, startCourse, exitCourse, requestHint, requestVerification, handleVoiceTeachBackAnswer };
 }

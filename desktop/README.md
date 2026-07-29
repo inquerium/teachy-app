@@ -96,7 +96,7 @@ Only the main process can read the global cursor, so it polls `getCursorScreenPo
 
 Verified after generation: 31 goals (9 / 8 / 7 / 7), zero null ids, exactly 8 concept goals with a null `doneWhen` (the Mac's `requireUserAdvance` cases).
 
-- **"Do it for me" agent loop** — tool-calling against the sidecar's verified UIA primitives, re-observing the screen after every action
+- **"Show me" coaching** — point + speak the next move; Teachy never clicks for the learner
 - **Tray icon**, **drag-to-place**, and working placement presets
 
 ### Two Electron gotchas worth remembering

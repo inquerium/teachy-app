@@ -344,7 +344,7 @@ export function KeySetup({ onSaveKey, onClose, hasExistingKey }: KeySetupProps) 
               Allow microphone and screen access the first time — Teachy needs both to hear you and
               see what you are building.
             </li>
-            <li>Open Learn and start a course when you are ready; Teachy coaches you live.</li>
+            <li>Open Learn and start a course when you are ready — Teachy shows the next move; you do the work.</li>
           </ul>
           <div className="key-setup-actions">
             <button type="button" className="key-setup-primary" onClick={onClose}>

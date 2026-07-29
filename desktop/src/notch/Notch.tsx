@@ -28,7 +28,7 @@ export function Notch() {
   const [selectedTab, setSelectedTab] = useState<NotchTab>('learn');
   const collapseTimerRef = useRef<number | null>(null);
 
-  const { session, startCourse, exitCourse, requestHint, requestVerification, requestDoItForMe,
+  const { session, startCourse, exitCourse, requestHint, requestVerification,
     handleVoiceTeachBackAnswer } = useCourseSession();
 
   const { config, saveApiKey } = useTeachyConfig();
@@ -221,7 +221,6 @@ export function Notch() {
                 <LessonHUD
                   session={session}
                   onHint={requestHint}
-                  onDoItForMe={() => void requestDoItForMe()}
                   onIDidIt={() => void requestVerification()}
                   onExit={exitCourse}
                 />

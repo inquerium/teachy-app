@@ -1,15 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildPlanPromptSection, wantsAutonomousAct } from './agentPlan';
-import { buildMemoryLogPromptSection, createMemoryEntry } from './agentMemory';
-import { buildSoulPromptSection } from './agentMemory';
-
-describe('wantsAutonomousAct', () => {
-  it('detects do-it-for-me phrasing', () => {
-    expect(wantsAutonomousAct('just do it for me')).toBe(true);
-    expect(wantsAutonomousAct('go ahead and click sign up')).toBe(true);
-    expect(wantsAutonomousAct('what should I click')).toBe(false);
-  });
-});
+import { buildPlanPromptSection } from './agentPlan';
+import { buildMemoryLogPromptSection, buildSoulPromptSection, createMemoryEntry } from './agentMemory';
 
 describe('buildPlanPromptSection', () => {
   it('marks the current step with an arrow', () => {
@@ -27,8 +18,14 @@ describe('buildPlanPromptSection', () => {
 });
 
 describe('agent memory prompt', () => {
-  it('includes soul and memory log', () => {
-    expect(buildSoulPromptSection()).toContain('TEACHY SOUL');
+  it('includes soul that forbids doing it for them', () => {
+    const soul = buildSoulPromptSection();
+    expect(soul).toContain('TEACHY SOUL');
+    expect(soul).toMatch(/never do it for them/i);
+    expect(soul).not.toMatch(/use tools to act/i);
+  });
+
+  it('includes memory log lines', () => {
     const log = buildMemoryLogPromptSection([
       createMemoryEntry('turn', 'Locked Vapi for voice agent', 'vapi'),
     ]);

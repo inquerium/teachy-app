@@ -116,9 +116,3 @@ export function advancePlanIfNeeded(
   }
   return { path, plan };
 }
-
-export function wantsAutonomousAct(userQuestion: string): boolean {
-  return /\b(do it for me|just do it|go ahead( and)?( do| click| type)?|take over|you (do|click|type)|handle it|autonomous)\b/i.test(
-    userQuestion,
-  );
-}

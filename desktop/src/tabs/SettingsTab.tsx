@@ -41,7 +41,7 @@ export function SettingsTab({ onAskQuestion, onOpenKeySetup }: SettingsTabProps)
           <span className="keycap">{typeof navigator !== 'undefined' && /Mac|iPhone|iPod|iPad/.test(navigator.platform) ? 'Ctrl' : 'Ctrl'}</span>
           <span>+</span>
           <span className="keycap">{typeof navigator !== 'undefined' && /Mac|iPhone|iPod|iPad/.test(navigator.platform) ? 'Option' : 'Alt'}</span>
-          <span>+ Space and talk (or type below)</span>
+          <span>+ Space and talk — Teachy shows what to do; you do it</span>
         </div>
       </div>
 
@@ -51,7 +51,7 @@ export function SettingsTab({ onAskQuestion, onOpenKeySetup }: SettingsTabProps)
           <input
             className="text-field"
             type="text"
-            placeholder="Type a question about your screen…"
+            placeholder="Ask what to do next on your screen…"
             value={questionDraft}
             onChange={(changeEvent) => setQuestionDraft(changeEvent.target.value)}
             onKeyDown={(keyEvent) => {

@@ -2,10 +2,13 @@ import type { CapturedScreen, InspectedElement } from '../types/global';
 import { postOpenRouterChat } from './openRouterClient';
 
 /**
- * The "Do it for me" agent loop — port of the macOS BackgroundAgentManager
- * tool-calling loop. The model sees the screen plus the UI Automation element
- * list, requests one concrete action at a time, and observes the result before
- * deciding again. The sidecar performs the actions.
+ * LEGACY — unused by learner UX.
+ *
+ * Decision 0014: Teachy shows the next move; it never acts for the learner.
+ * Kept only so tooling/history is not lost; do not wire this back into Ask or
+ * the course HUD.
+ *
+ * Historical: port of the macOS BackgroundAgentManager tool-calling loop.
  */
 
 /**
@@ -68,8 +71,8 @@ function buildToolSchema(
 }
 
 /**
- * Mirrors the macOS "do it for me" contract: narrate before acting, one small
- * step at a time, teach while doing rather than silently completing the work.
+ * Mirrors an old macOS acting contract — DO NOT wire to learner UX (decision 0014).
+ * Teachy shows the next move; the learner does the work.
  */
 export const AGENT_SYSTEM_PROMPT = `You are Teachy, doing a step FOR the learner because they asked you to — but you
 are still a tutor, not a silent macro.

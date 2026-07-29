@@ -32,10 +32,8 @@ import {
   advancePlanIfNeeded,
   buildPlanPromptSection,
   generateAgentPlan,
-  wantsAutonomousAct,
   type AgentPlan,
 } from './agentPlan';
-import { runAgentLoop } from './agentLoop';
 
 const MAX_REMEMBERED_TURNS = 20;
 const HEARTBEAT_INTERVAL_MS = 4 * 60 * 1000;
@@ -241,34 +239,6 @@ If they seem stuck mid-path, give ONE short nudge. If they are fine or idle on p
                 `${buildSoulPromptSection()}\n${learnerMemorySection}\n${buildMemoryLogPromptSection(memoryLogRef.current)}\n${buildPlanPromptSection(planRef.current)}${heartbeatAddendum}`,
             },
           );
-
-        // Autonomous hands when they ask Teachy to do it.
-        if (!isHeartbeat && wantsAutonomousAct(userQuestion)) {
-          setOverlay('thinking', 'doing it with you…');
-          const summary = await runAgentLoop({
-            apiKey,
-            modelIdentifier,
-            userGoal: `${userQuestion}\n\nActive goal: ${askPathRef.current?.goalInOneLine ?? userQuestion}\nLocked tool: ${lockedTool?.displayName ?? 'none'}`,
-            initialScreen: capturedScreen,
-            onNarration: (narration) => {
-              setOverlay('responding', undefined, narration);
-              void teachy!.invoke('speak', { text: narration });
-            },
-          });
-          rememberTurn('user', userQuestion);
-          rememberTurn('assistant', summary);
-          memoryLogRef.current = [
-            ...memoryLogRef.current,
-            createMemoryEntry('act', summary, lockedTool?.id),
-          ].slice(-80);
-          askPathRef.current = askPathRef.current
-            ? recordCoachMove(askPathRef.current, summary)
-            : askPathRef.current;
-          await persistAgentState();
-          setOverlay('responding', undefined, summary);
-          window.setTimeout(restOverlay, 8000);
-          return;
-        }
 
         const promptUserQuestion = isHeartbeat
           ? 'HEARTBEAT — check whether I am stuck and nudge only if needed.'
