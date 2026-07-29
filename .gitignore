@@ -7,7 +7,13 @@ worker/.env
 build/
 releases/
 .claude/
+**/.claude/
 coding-plans/
+# Dead Swift / Xcode — never reintroduce
+*.xcodeproj/
+*.xcworkspace/
+*.swift
+leanring-buddy/
 # Local UI reference clones — not shipped with Teachy
 reference/
 # Sparkle private keys must never be committed

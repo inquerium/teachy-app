@@ -2,6 +2,8 @@
 
 One engine, two products, both platforms.
 
+**New here?** Start with [`INTERN.md`](INTERN.md), then this file.
+
 ```
 teachy-app/                 ← public, open source (this repo)
   packages/core/            ← the engine. Everything not edition-specific.

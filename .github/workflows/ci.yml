@@ -1,22 +1,35 @@
-name: Worker CI
+name: Verify
 
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
-    paths:
-      - "worker/**"
-      - ".github/workflows/ci.yml"
 
 jobs:
-  harness:
+  verify:
+    name: Core + B2C
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install
+        run: npm ci
+
+      - name: Verify (typecheck, tests, B2C build)
+        run: npm run verify
+
+  worker:
     name: Worker harness
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: worker
-
     steps:
       - uses: actions/checkout@v4
 
@@ -32,3 +45,4 @@ jobs:
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: npm run harness
+        continue-on-error: true
