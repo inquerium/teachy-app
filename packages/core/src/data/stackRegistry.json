@@ -1,5 +1,68 @@
 [
   {
+    "id": "claude-code",
+    "displayName": "Claude Code",
+    "url": "https://claude.com/claude-code",
+    "triggerKeywords": [
+      "claude code",
+      "coding agent",
+      "ai that writes code",
+      "build an app with ai",
+      "code with ai",
+      "ai that codes",
+      "let ai write the code",
+      "ai developer",
+      "ai programmer",
+      "have ai build it"
+    ],
+    "whyWePickThis": "Teachy's default when they want an agent in the terminal writing and running real project code.",
+    "knowledgeBrief": "Claude Code is Anthropic's terminal coding agent. You describe what you want in the project folder; it reads the codebase, edits files, runs commands, and reports back. Scope one task per message, name files when you know them, state acceptance criteria, paste errors verbatim."
+  },
+  {
+    "id": "codex",
+    "displayName": "Codex",
+    "url": "https://openai.com/codex",
+    "triggerKeywords": [
+      "codex",
+      "openai codex",
+      "codex cli",
+      "openai coding agent"
+    ],
+    "whyWePickThis": "The OpenAI-side terminal coding agent — for learners already living in the OpenAI ecosystem.",
+    "knowledgeBrief": "Codex is OpenAI's agentic coding tool: describe a change in the terminal and it reads the project, edits files, and runs commands. Same working discipline as any coding agent — one task per message, name files when known, state acceptance criteria, paste errors verbatim."
+  },
+  {
+    "id": "cursor",
+    "displayName": "Cursor",
+    "url": "https://cursor.com",
+    "triggerKeywords": [
+      "cursor",
+      "ai code editor",
+      "ai ide",
+      "cursor editor",
+      "cursor app",
+      "ai editor for coding",
+      "cursor ai"
+    ],
+    "whyWePickThis": "Teachy's default AI IDE — chat and inline edits inside a full editor with project context.",
+    "knowledgeBrief": "Cursor is an AI code editor (VS Code–based). Use @file or @symbol to pin context, keep asks to one clear change, review the diff before Accept, paste errors verbatim."
+  },
+  {
+    "id": "openclaw",
+    "displayName": "OpenClaw",
+    "url": "https://openclaw.ai",
+    "triggerKeywords": [
+      "openclaw",
+      "open claw",
+      "desktop agent",
+      "ai that controls my computer",
+      "ai that clicks for me",
+      "computer use agent"
+    ],
+    "whyWePickThis": "The desktop-control agent Teachy points at when someone wants an AI operating their whole machine, not just an editor.",
+    "knowledgeBrief": "OpenClaw is a desktop automation agent that sees the screen and drives real apps with Accessibility permissions — the same permission bar Teachy's own pointing uses. Teachy recommends it but never launches or operates it (decision 0014)."
+  },
+  {
     "id": "vapi",
     "displayName": "Vapi",
     "url": "https://vapi.ai",
@@ -50,40 +113,5 @@
     ],
     "whyWePickThis": "Teachy's default for getting a website live — git push, preview URLs, production domain without babysitting servers.",
     "knowledgeBrief": "Vercel hosts front-end and full-stack web apps (especially Next.js) with git-connected deploys. Typical path: sign in with GitHub/GitLab/Bitbucket, import the repo, framework auto-detected, get a .vercel.app URL, then add a custom domain when ready. Env vars and production vs preview are in Project Settings."
-  },
-  {
-    "id": "claude-code",
-    "displayName": "Claude Code",
-    "url": "https://claude.com/claude-code",
-    "triggerKeywords": [
-      "claude code",
-      "coding agent",
-      "ai that writes code",
-      "build an app with ai",
-      "code with ai",
-      "ai that codes",
-      "let ai write the code",
-      "ai developer",
-      "ai programmer",
-      "have ai build it"
-    ],
-    "whyWePickThis": "Teachy's default when they want an agent in the terminal writing and running real project code.",
-    "knowledgeBrief": "Claude Code is Anthropic's terminal coding agent. You describe what you want in the project folder; it reads the codebase, edits files, runs commands, and reports back. Scope one task per message, name files when you know them, state acceptance criteria, paste errors verbatim."
-  },
-  {
-    "id": "cursor",
-    "displayName": "Cursor",
-    "url": "https://cursor.com",
-    "triggerKeywords": [
-      "cursor",
-      "ai code editor",
-      "ai ide",
-      "cursor editor",
-      "cursor app",
-      "ai editor for coding",
-      "cursor ai"
-    ],
-    "whyWePickThis": "Teachy's default AI IDE — chat and inline edits inside a full editor with project context.",
-    "knowledgeBrief": "Cursor is an AI code editor (VS Code–based). Use @file or @symbol to pin context, keep asks to one clear change, review the diff before Accept, paste errors verbatim."
   }
 ]

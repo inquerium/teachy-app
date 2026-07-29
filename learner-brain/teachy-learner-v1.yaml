@@ -17,8 +17,8 @@
 
 api_version: gbrain-schema-pack-v1
 name: teachy-learner-v1
-version: 1.0.0
-description: "Longitudinal, evidence-cited record of a single human learner. Skills backed by the moments that proved them, misconceptions tracked as durable contradictions, sessions/teachbacks/reviews on a timeline. MyChart, for learning."
+version: 1.1.0
+description: "Longitudinal, evidence-cited record of a single human learner. Skills backed by the moments that proved them, misconceptions tracked as durable contradictions, sessions/teachbacks/reviews on a timeline. MyChart, for learning. v1.1 adds the consumer-brain types: the tools on this machine, the machine itself, and the centrally-published tool catalog."
 author: Teachy
 gbrain_min_version: 0.42.0
 extends: null
@@ -172,6 +172,46 @@ page_types:
     expert_routing: false
     # Catch-all so nothing is unfiled.
 
+  # --- v1.1: consumer-brain types (decision 0019) -------------------------
+  # Three data classes, three sources of truth: catalog pages mirror
+  # teachy-releases (git-reviewed, rebuildable by sync), tool/machine pages
+  # mirror the machine (rebuildable by re-probe). Only the learner pages
+  # above are primary in this brain.
+
+  - name: tool
+    primitive: entity
+    path_prefixes:
+      - tools/
+    aliases:
+      - installed-tool
+    extractable: false
+    expert_routing: false
+    # A tool actually present on this machine (allow-list-only probe,
+    # decision 0008 posture). Frontmatter carries status installed|absent —
+    # a status FLIP, never a delete, so history survives uninstalls.
+
+  - name: machine
+    primitive: entity
+    path_prefixes:
+      - machine/
+    aliases:
+      - device
+    extractable: false
+    expert_routing: false
+    # One page per device: hardware summary via Node os module only.
+
+  - name: catalog-tool
+    primitive: entity
+    path_prefixes:
+      - catalog/
+    aliases:
+      - recommended-tool
+    extractable: false
+    expert_routing: false
+    # A centrally-published catalog entry, synced hash-verified from
+    # teachy-releases/tools/<id>.md. The body is the knowledge brief the
+    # companion prompt injects; the brain copy is a cache with edges.
+
 # ---------------------------------------------------------------------------
 # Link types — the learning graph's verbs.
 #
@@ -200,6 +240,13 @@ link_types:
     inverse: has_part
   - name: about                 # teachback/review/misconception -> concept
     inverse: discussed_in
+  # --- v1.1: consumer-brain verbs ------------------------------------------
+  - name: installed_on          # tool       -> machine
+    inverse: has_installed
+  - name: instance_of           # tool       -> catalog-tool (probe hit ↔ catalog entry)
+    inverse: installed_as
+  - name: recommends_for        # catalog-tool -> skill | concept | goal
+    inverse: recommended_via
 
 # ---------------------------------------------------------------------------
 # Frontmatter links — auto-materialize graph edges from page frontmatter, so
@@ -240,6 +287,20 @@ frontmatter_links:
   - page_type: goal
     fields: [course]
     link_type: part_of
+  # --- v1.1: consumer-brain fields ------------------------------------------
+  # NOTE (measured, gbrain v0.42.67.0): pack frontmatter_links do NOT yet
+  # materialize edges on put — the put path walks a hardcoded map. These
+  # entries are documentation + forward-compat; brainService.cjs draws every
+  # edge with an explicit `gbrain link` call.
+  - page_type: catalog-tool
+    fields: [recommends_for]
+    link_type: recommends_for
+  - page_type: tool
+    fields: [machine]
+    link_type: installed_on
+  - page_type: tool
+    fields: [catalog]
+    link_type: instance_of
 
 # ---------------------------------------------------------------------------
 # Filing rules — where a new page of each kind lands in the brain repo.

@@ -13,7 +13,7 @@
     "test": "vitest run",
     "verify": "npm run typecheck && npm run test && npm run build",
     "dist:win": "npm run build && electron-builder --win",
-    "dist:mac": "npm run build && electron-builder --mac"
+    "dist:mac": "bash ../../scripts/build-gbrain-bundle.sh && npm run build && electron-builder --mac"
   },
   "dependencies": {
     "@teachy/core": "*"
@@ -42,16 +42,30 @@
       {
         "from": "../../windows/Teachy.Sidecar/bin/Release/net8.0-windows",
         "to": "sidecar",
-        "filter": ["**/*"]
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "gbrain-runtime",
+        "to": "gbrain-runtime",
+        "filter": [
+          "**/*"
+        ]
       }
     ],
     "win": {
-      "target": ["nsis"],
+      "target": [
+        "nsis"
+      ],
       "artifactName": "Teachy-Setup-${version}.${ext}"
     },
     "mac": {
-      "target": ["dmg"],
-      "artifactName": "Teachy-${version}.${ext}"
+      "target": [
+        "dmg"
+      ],
+      "artifactName": "Teachy-${version}.${ext}",
+      "identity": null
     },
     "nsis": {
       "oneClick": false,

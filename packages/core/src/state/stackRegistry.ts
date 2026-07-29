@@ -9,7 +9,40 @@ export interface StackTool {
   knowledgeBrief: string;
 }
 
+/**
+ * Starts as the compiled-in copy of stackRegistry.json — which since decision
+ * 0021 is a GENERATED artifact (publish-tool.sh regenerates it from
+ * teachy-releases/tools/*.md). That compiled-in copy doubles as the offline
+ * fallback: when the synced catalog is unavailable, nothing replaces it.
+ */
 export const STACK_REGISTRY: StackTool[] = stackRegistryJson as StackTool[];
+
+/**
+ * Swaps in the centrally-synced catalog (via the `get-tool-catalog` host
+ * command) at startup. Mutates the exported array IN PLACE so every existing
+ * import binding — matchStackTool, askPath, tests — keeps working unchanged.
+ * Entries that don't hold the StackTool shape are dropped rather than allowed
+ * to break prompt building; an empty or invalid payload changes nothing.
+ */
+export function initializeStackRegistry(tools: StackTool[] | null | undefined): void {
+  if (!Array.isArray(tools)) {
+    return;
+  }
+  const usable = tools.filter(
+    (tool) =>
+      tool &&
+      typeof tool.id === 'string' &&
+      typeof tool.displayName === 'string' &&
+      typeof tool.url === 'string' &&
+      Array.isArray(tool.triggerKeywords) &&
+      typeof tool.whyWePickThis === 'string' &&
+      typeof tool.knowledgeBrief === 'string',
+  );
+  if (usable.length === 0) {
+    return;
+  }
+  STACK_REGISTRY.splice(0, STACK_REGISTRY.length, ...usable);
+}
 
 /**
  * Deterministic match — same idea as Swift TeachyRecommendedToolRegistry.match.

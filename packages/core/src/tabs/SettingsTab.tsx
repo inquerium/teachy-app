@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { useTeachyConfig } from '../state/useTeachyConfig';
 import { DEFAULT_CHAT_MODEL } from '../state/models';
 import { OPENROUTER_MODEL_OPTIONS } from '../state/openRouterModels';
@@ -30,9 +30,66 @@ interface SettingsTabProps {
   onOpenKeySetup?: () => void;
 }
 
+interface BrainStatusSnapshot {
+  state: 'off' | 'provisioning' | 'live' | 'no-runtime' | 'error' | 'unavailable';
+  detail: string;
+  catalogPagesUpserted: number;
+}
+
+interface ToolCatalogSnapshot {
+  source: 'synced' | 'none';
+  lastSyncAt: string | null;
+  tools: unknown[];
+}
+
+const BRAIN_STATE_TITLES: Record<BrainStatusSnapshot['state'], string> = {
+  live: 'Live',
+  provisioning: 'Starting…',
+  off: 'Off',
+  'no-runtime': 'Off — no runtime',
+  error: 'Error',
+  unavailable: 'Not on this platform yet',
+};
+
 export function SettingsTab({ onAskQuestion, onOpenKeySetup }: SettingsTabProps) {
   const { config, updateConfig } = useTeachyConfig();
   const [questionDraft, setQuestionDraft] = useState('');
+  const [brainStatus, setBrainStatus] = useState<BrainStatusSnapshot | null>(null);
+  const [toolCatalog, setToolCatalog] = useState<ToolCatalogSnapshot | null>(null);
+
+  // Which degradation is active is always shown, never silent: brain off,
+  // catalog on bundled fallback, or everything live (decision 0019 ladder).
+  useEffect(() => {
+    let isMounted = true;
+    void (async () => {
+      try {
+        const status = await window.teachy?.invoke<BrainStatusSnapshot>('brain-status');
+        if (isMounted && status) {
+          setBrainStatus(status);
+        }
+      } catch {
+        if (isMounted) {
+          setBrainStatus({ state: 'unavailable', detail: 'The local brain ships on Mac first.', catalogPagesUpserted: 0 });
+        }
+      }
+      try {
+        const catalog = await window.teachy?.invoke<ToolCatalogSnapshot>('get-tool-catalog');
+        if (isMounted && catalog) {
+          setToolCatalog(catalog);
+        }
+      } catch {
+        // Host without catalog support — the compiled-in registry is in use.
+      }
+    })();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const catalogDescription =
+    toolCatalog?.source === 'synced'
+      ? `Tool catalog: ${toolCatalog.tools.length} tools, synced ${toolCatalog.lastSyncAt ? new Date(toolCatalog.lastSyncAt).toLocaleDateString() : 'recently'}.`
+      : 'Tool catalog: built-in copy (nothing synced yet — updates land automatically).';
 
   function handleAskQuestion() {
     const trimmedQuestion = questionDraft.trim();
@@ -142,6 +199,24 @@ export function SettingsTab({ onAskQuestion, onOpenKeySetup }: SettingsTabProps)
               ))}
             </select>
           </label>
+        </div>
+      </section>
+
+      <section>
+        <div className="section-label">Local Brain</div>
+        <div className="glass-card settings-card">
+          <div className="brain-header">
+            <div className="brain-state">
+              <span className={`brain-dot ${brainStatus?.state === 'live' ? 'is-connected' : ''}`} />
+              <span className="brain-state-title">
+                {BRAIN_STATE_TITLES[brainStatus?.state ?? 'off']}
+              </span>
+            </div>
+          </div>
+          <p className="field-hint">
+            {brainStatus?.detail ?? 'Checking…'} {catalogDescription} Everything stays on this
+            machine; Teachy recommends tools but never runs them for you.
+          </p>
         </div>
       </section>
 

@@ -3,6 +3,8 @@ const path = require('node:path');
 const os = require('node:os');
 const { spawn } = require('node:child_process');
 const { app, desktopCapturer, screen, shell, globalShortcut, clipboard, safeStorage } = require('electron');
+const catalogSync = require('./catalogSync.cjs');
+const brainService = require('./brainService.cjs');
 
 /**
  * In-process macOS stand-in for Teachy.Sidecar.exe.
@@ -154,6 +156,19 @@ class MacSidecarHost {
     this.installPushToTalkShortcut();
     this.emit('ready', { hasApiKey: Boolean(this.openRouterApiKey) });
     console.log('[mac-host] ready — React Teachy on macOS');
+
+    // Central tool catalog, 24h cadence, then mirror it into the consumer
+    // brain. Fire-and-forget: the app never waits on either — offline keeps
+    // the last-synced (or compiled-in) copy, and no gbrain runtime means the
+    // brain stays off while everything else works (brain-status says which).
+    void catalogSync
+      .syncToolCatalogIfStale()
+      .then((summary) => {
+        console.log('[mac-host] catalog sync:', JSON.stringify(summary));
+        return brainService.upsertCatalogIntoBrain(catalogSync.getToolCatalog());
+      })
+      .then((upsert) => console.log('[mac-host] brain catalog upsert:', JSON.stringify(upsert)))
+      .catch((syncError) => console.error('[mac-host] catalog/brain sync failed:', syncError.message));
   }
 
   stop() {
@@ -353,6 +368,23 @@ class MacSidecarHost {
         await shell.openExternal(parsedUrl.toString());
         return true;
       }
+
+      case 'get-tool-catalog':
+        return catalogSync.getToolCatalog();
+
+      case 'sync-tool-catalog': {
+        const summary = await catalogSync.syncToolCatalog();
+        void brainService
+          .upsertCatalogIntoBrain(catalogSync.getToolCatalog())
+          .catch((upsertError) => console.error('[mac-host] brain upsert failed:', upsertError.message));
+        return summary;
+      }
+
+      case 'brain-status':
+        return brainService.getStatus();
+
+      case 'search-brain':
+        return brainService.searchBrain(String(commandArguments.query ?? ''));
 
       case 'get-progress':
         return this.buildProgressObject();

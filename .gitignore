@@ -31,4 +31,10 @@ dist-installers/
 # Generated knowledge graph - a view, never a source. Rebuild, don't commit.
 graphify-out/
 
+# gbrain runtime bundle (scripts/build-gbrain-bundle.sh) — ~60-100 MB of
+# bun + pinned gbrain source, rebuilt on demand, never committed. The README
+# placeholder stays so electron-builder's extraResources source dir exists.
+apps/b2c/gbrain-runtime/*
+!apps/b2c/gbrain-runtime/README.md
+
 .gstack/

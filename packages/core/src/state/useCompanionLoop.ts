@@ -16,7 +16,7 @@ import {
   type ActiveAskPath,
 } from './askPath';
 import { applyThinkToAskPath } from './agentThink';
-import { matchStackTool } from './stackRegistry';
+import { initializeStackRegistry, matchStackTool, type StackTool } from './stackRegistry';
 import {
   buildLearnerMemoryPromptSection,
   type LearnerMemorySnapshot,
@@ -103,6 +103,18 @@ export function useCompanionLoop(courseTeachBackCallback?: (userAnswer: string) 
         restOverlay();
       } catch {
         restOverlay();
+      }
+
+      try {
+        // Centrally-synced tool catalog (decision 0021). `source: 'none'`
+        // (nothing synced yet) or a host that doesn't know the command keeps
+        // the compiled-in stackRegistry.json — that copy IS the fallback.
+        const catalog = await teachy.invoke<{ source: string; tools: StackTool[] }>('get-tool-catalog');
+        if (catalog?.source === 'synced') {
+          initializeStackRegistry(catalog.tools);
+        }
+      } catch {
+        // Windows sidecar without catalog support / first run — fallback holds.
       }
 
       try {
