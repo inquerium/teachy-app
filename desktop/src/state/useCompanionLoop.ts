@@ -9,19 +9,39 @@ import {
 import type { CapturedScreen, TeachyConfigSnapshot } from '../types/global';
 import { DEFAULT_CHAT_MODEL } from './models';
 import { describeFailureForLearner } from './failureMessages';
+import {
+  advanceAskPath,
+  recordCoachMove,
+  resolvePathTool,
+  type ActiveAskPath,
+} from './askPath';
+import { matchStackTool } from './stackRegistry';
+import {
+  buildLearnerMemoryPromptSection,
+  type LearnerMemorySnapshot,
+} from './learnerMemory';
 
 const MAX_REMEMBERED_TURNS = 20;
 
+function platformLabelForPrompt(): string {
+  if (typeof navigator === 'undefined') {
+    return 'computer';
+  }
+  return /Mac|iPhone|iPod|iPad/.test(navigator.platform) ? 'Mac' : 'Windows PC';
+}
+
 /**
- * The always-on voice loop. Push-to-talk and transcription happen in the C#
- * sidecar; this hook takes the finished transcript and runs the rest of the
+ * The always-on voice loop. Push-to-talk and transcription happen in the OS
+ * host; this hook takes the finished transcript and runs the rest of the
  * turn: capture the screen, ask the model, speak the reply, point at the target.
  *
  * Lives in the notch window (one instance) and drives the overlay over IPC.
+ * Maintains an on-the-go Ask path + stack lock (C→A hybrid).
  */
 export function useCompanionLoop(courseTeachBackCallback?: (userAnswer: string) => void) {
   const isHandlingTurnRef = useRef(false);
   const conversationHistoryRef = useRef<ConversationTurn[]>([]);
+  const askPathRef = useRef<ActiveAskPath | null>(null);
 
   const runCompanionTurnRef = useRef<(userQuestion: string, isUserInitiated: boolean) => Promise<void>>();
 
@@ -92,11 +112,30 @@ export function useCompanionLoop(courseTeachBackCallback?: (userAnswer: string) 
         const config = await teachy!.invoke<TeachyConfigSnapshot>('get-config');
         const modelIdentifier = config.chatModel ?? DEFAULT_CHAT_MODEL;
 
+        const matchedTool = matchStackTool(userQuestion);
+        askPathRef.current = advanceAskPath(askPathRef.current, userQuestion, matchedTool);
+        const lockedTool = resolvePathTool(askPathRef.current) ?? matchedTool;
+
+        let learnerMemorySection = '';
+        try {
+          const learnerModel = await teachy!.invoke<LearnerMemorySnapshot>('get-learner-model');
+          learnerMemorySection = buildLearnerMemoryPromptSection(learnerModel);
+        } catch {
+          learnerMemorySection = buildLearnerMemoryPromptSection(null);
+        }
+
         const systemPrompt = buildCompanionSystemPrompt(
           capturedScreen.width,
           capturedScreen.height,
           capturedScreen.elements,
           capturedScreen.circledGridCells,
+          {
+            platformLabel: platformLabelForPrompt(),
+            lockedTool,
+            overrideNote: askPathRef.current.overrideNote,
+            askPath: askPathRef.current,
+            learnerMemorySection,
+          },
         );
 
         const fullReplyText = await streamCompanionReply(
@@ -116,6 +155,7 @@ export function useCompanionLoop(courseTeachBackCallback?: (userAnswer: string) 
 
         rememberTurn('user', userQuestion);
         rememberTurn('assistant', parsedReply.spokenText);
+        askPathRef.current = recordCoachMove(askPathRef.current, parsedReply.spokenText);
 
         void teachy!.invoke('speak', { text: parsedReply.spokenText });
 

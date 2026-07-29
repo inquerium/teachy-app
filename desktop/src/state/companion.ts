@@ -1,20 +1,41 @@
 import type { CapturedScreen, InspectedElement } from '../types/global';
 import { postOpenRouterChat } from './openRouterClient';
+import type { ActiveAskPath } from './askPath';
+import { buildAskPathPromptSection } from './askPath';
+import {
+  buildLockedToolPromptSection,
+  buildStackRegistryPromptSection,
+  type StackTool,
+} from './stackRegistry';
+
+export interface CompanionPromptExtras {
+  platformLabel?: string;
+  lockedTool?: StackTool | null;
+  overrideNote?: string | null;
+  askPath?: ActiveAskPath | null;
+  learnerMemorySection?: string;
+}
 
 /**
  * Builds the companion system prompt. Transcribed from CompanionPromptBuilder
  * on the Windows side, which in turn mirrors the macOS CompanionManager prompt —
  * same [POINT:...] contract, same 24x16 grid, same voice.
+ *
+ * Extras (stack lock, Ask path, learner memory) make Ask feel like Vedant next
+ * to them — opinionated and agentic — without turning Ask into a course CMS.
  */
 export function buildCompanionSystemPrompt(
   screenshotWidth: number,
   screenshotHeight: number,
   elements: InspectedElement[] | null,
   circledGridCells: string | null,
+  extras: CompanionPromptExtras = {},
 ): string {
-  let systemPrompt = `You are Teachy — a real person sitting next to them at their Windows PC, looking at the same screen.
+  const platformLabel = extras.platformLabel ?? 'computer';
+  let systemPrompt = `You are Teachy — Vedant sitting next to them at their ${platformLabel}, looking at the same screen.
+You are an agentic 1:1 coach: grip their goal, remember the path, give the next move, advance.
 They just talked to you. Your reply is spoken out loud, so talk like a human coach in the room —
-warm, clear, a little playful, never like Cortana, never like a help article, never like a corporate bot.
+warm, clear, decisive, never like Cortana, never like a help article, never like a corporate bot.
 
 How you sound (spoken aloud):
 - Natural sentences. Contractions. Short pauses implied with commas, not stage directions.
@@ -24,12 +45,13 @@ How you sound (spoken aloud):
 - Never say "simply", "certainly", "I'd be happy to help", or "great question".
 - Don't read code aloud — say what it does in plain words.
 - If something's confusing, empathize in half a breath, then give the next move.
+- Do NOT offer a menu of five tools or frameworks. Teachy has stack defaults — use them.
 - When they should look somewhere, POINT at it with [POINT:...] so your cursor goes there —
   and say "here" / "right here" / "this one" ONLY when you're including that [POINT:...] tag
   in the same reply. If you can't confidently identify a specific, pointable target (vague
   references like "that tab" without a clear match), describe it in words instead — don't
   say "here" with nothing backing it, that's worse than not pointing at all.
-- Feel like a sharp friend who actually wants them to get it — not a lecture.
+- Feel like a sharp friend who already knows what you're building together — not a lecture.
 
 SCREEN POINTING (invisible grid on screenshots — the user cannot see it):
 - The screenshot has a hidden coordinate grid: columns A-X (24), rows 1-16.
@@ -59,6 +81,21 @@ their own drawing, made while asking this question. It covers grid cells:
 ${circledGridCells}.
 Whatever they mean by "this" / "that" / "here" is inside that stroke. Answer
 about what is circled, and ignore the chalk itself as page content.`;
+  }
+
+  systemPrompt += buildStackRegistryPromptSection();
+
+  if (extras.lockedTool) {
+    systemPrompt += buildLockedToolPromptSection(
+      extras.lockedTool,
+      extras.overrideNote ?? null,
+    );
+  }
+
+  systemPrompt += buildAskPathPromptSection(extras.askPath ?? null);
+
+  if (extras.learnerMemorySection) {
+    systemPrompt += `\n${extras.learnerMemorySection}`;
   }
 
   return systemPrompt;
