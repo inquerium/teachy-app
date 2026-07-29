@@ -7,6 +7,11 @@ import {
   buildStackRegistryPromptSection,
   type StackTool,
 } from './stackRegistry';
+import {
+  extractThinkScratchpad,
+  THINK_SCRATCHPAD_INSTRUCTIONS,
+  type ParsedThinkScratchpad,
+} from './agentThink';
 
 export interface CompanionPromptExtras {
   platformLabel?: string;
@@ -52,6 +57,8 @@ How you sound (spoken aloud):
   references like "that tab" without a clear match), describe it in words instead — don't
   say "here" with nothing backing it, that's worse than not pointing at all.
 - Feel like a sharp friend who already knows what you're building together — not a lecture.
+
+${THINK_SCRATCHPAD_INSTRUCTIONS}
 
 SCREEN POINTING (invisible grid on screenshots — the user cannot see it):
 - The screenshot has a hidden coordinate grid: columns A-X (24), rows 1-16.
@@ -111,6 +118,7 @@ export interface ParsedPointTag {
 export interface ParsedReply {
   spokenText: string;
   pointTag: ParsedPointTag | null;
+  thinkScratchpad: ParsedThinkScratchpad | null;
 }
 
 const AUTOMATION_ELEMENT_PATTERN = /\[POINT:\s*ax:\s*(\d+)\s*(?::\s*([^\]]*?))?\s*\]/i;
@@ -119,15 +127,17 @@ const PIXEL_PATTERN = /\[POINT:\s*(\d+)\s*,\s*(\d+)\s*(?::\s*([^\]:]*?))?\s*\]/;
 const ANY_POINT_TAG_PATTERN = /\[POINT:[^\]]*\]/gi;
 
 /**
- * Strips [POINT:...] tags out of a reply and returns the pointing target.
+ * Strips private [THINK]...[/THINK] and [POINT:...] tags; returns speech + point + scratchpad.
  * Priority matches macOS: ax element > grid cell > raw pixels.
  */
 export function parseModelReply(modelReplyText: string): ParsedReply {
+  const { scratchpad, remainder } = extractThinkScratchpad(stripIncompleteThink(modelReplyText));
+
   let pointTag: ParsedPointTag | null = null;
 
-  const automationMatch = modelReplyText.match(AUTOMATION_ELEMENT_PATTERN);
-  const gridMatch = modelReplyText.match(GRID_CELL_PATTERN);
-  const pixelMatch = modelReplyText.match(PIXEL_PATTERN);
+  const automationMatch = remainder.match(AUTOMATION_ELEMENT_PATTERN);
+  const gridMatch = remainder.match(GRID_CELL_PATTERN);
+  const pixelMatch = remainder.match(PIXEL_PATTERN);
 
   if (automationMatch) {
     pointTag = {
@@ -155,8 +165,24 @@ export function parseModelReply(modelReplyText: string): ParsedReply {
     };
   }
 
-  const spokenText = modelReplyText.replace(ANY_POINT_TAG_PATTERN, '').replace(/[ \t]{2,}/g, ' ').trim();
-  return { spokenText, pointTag };
+  const spokenText = remainder
+    .replace(ANY_POINT_TAG_PATTERN, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+  return { spokenText, pointTag, thinkScratchpad: scratchpad };
+}
+
+/** Hide an in-progress [THINK] block from the streaming overlay. */
+function stripIncompleteThink(text: string): string {
+  const openIndex = text.toUpperCase().lastIndexOf('[THINK]');
+  if (openIndex === -1) {
+    return text;
+  }
+  const closeIndex = text.toUpperCase().lastIndexOf('[/THINK]');
+  if (closeIndex === -1 || closeIndex < openIndex) {
+    return text.slice(0, openIndex).trim();
+  }
+  return text;
 }
 
 /** GridGeometry: 24 columns (A-X) by 16 rows, matching the burned-in grid. */

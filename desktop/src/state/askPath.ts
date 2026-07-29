@@ -113,11 +113,18 @@ export function buildAskPathPromptSection(path: ActiveAskPath | null): string {
       ? path.lastCoachMoves.map((move, index) => `${index + 1}. ${move}`).join('\n')
       : '(none yet)';
 
+  const loops =
+    path.openLoops.length > 0
+      ? path.openLoops.map((loop, index) => `${index + 1}. ${loop}`).join('\n')
+      : '(none)';
+
   return `
 ACTIVE ASK PATH (on-the-go — not a course):
 Goal: ${path.goalInOneLine}
 Step index: ${path.stepIndex} (turns on this path: ${path.stickyTurns})
 Locked tool id: ${path.toolId ?? 'none'}
+Open loops (from your last private think):
+${loops}
 Recent coach moves:
 ${moves}
 

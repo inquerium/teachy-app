@@ -15,6 +15,7 @@ import {
   resolvePathTool,
   type ActiveAskPath,
 } from './askPath';
+import { applyThinkToAskPath } from './agentThink';
 import { matchStackTool } from './stackRegistry';
 import {
   buildLearnerMemoryPromptSection,
@@ -155,6 +156,7 @@ export function useCompanionLoop(courseTeachBackCallback?: (userAnswer: string) 
 
         rememberTurn('user', userQuestion);
         rememberTurn('assistant', parsedReply.spokenText);
+        askPathRef.current = applyThinkToAskPath(askPathRef.current, parsedReply.thinkScratchpad);
         askPathRef.current = recordCoachMove(askPathRef.current, parsedReply.spokenText);
 
         void teachy!.invoke('speak', { text: parsedReply.spokenText });
