@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useTeachyConfig } from '../state/useTeachyConfig';
 import { DEFAULT_CHAT_MODEL } from '../state/models';
 import { OPENROUTER_MODEL_OPTIONS } from '../state/openRouterModels';
@@ -10,6 +10,19 @@ const PLACEMENT_OPTIONS = [
   { id: 'TopCenter', label: 'Top center' },
   { id: 'TopRight', label: 'Top right' },
 ] as const;
+
+const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPod|iPad/.test(navigator.platform);
+
+/**
+ * The two shells do not share a push-to-talk gesture, and this row used to
+ * claim they did — it rendered "Hold Ctrl + Option + Space" on macOS, where the
+ * shortcut is a toggle and not a hold, and "+ Space" on Windows, where Space is
+ * not part of it at all. Both branches of its platform check also returned
+ * 'Ctrl'. Sourced from the same facts the tray tooltip uses.
+ */
+const PUSH_TO_TALK = IS_MAC
+  ? { verb: 'Press', keys: ['Ctrl', 'Option', 'Space'] }
+  : { verb: 'Hold', keys: ['Ctrl', 'Alt'] };
 
 interface SettingsTabProps {
   onAskQuestion?: (question: string) => void;
@@ -30,6 +43,17 @@ export function SettingsTab({ onAskQuestion, onOpenKeySetup }: SettingsTabProps)
     onAskQuestion(trimmedQuestion);
   }
 
+  /**
+   * Says what actually happened to the key, never what we hoped happened. The
+   * Windows sidecar omits `isKeyEncrypted` because DPAPI there is unconditional;
+   * only an explicit `false` from the Mac host means it is sitting in the clear,
+   * and that case has to be visible rather than papered over.
+   */
+  const keyStorageDescription =
+    config?.isKeyEncrypted === false
+      ? 'saved on this machine but NOT encrypted — no keychain was available'
+      : "encrypted in this machine's keychain";
+
   const currentModelLabel = OPENROUTER_MODEL_OPTIONS.find(
     (modelOption) => modelOption.id === config?.chatModel,
   )?.label ?? OPENROUTER_MODEL_OPTIONS[0].label;
@@ -38,11 +62,14 @@ export function SettingsTab({ onAskQuestion, onOpenKeySetup }: SettingsTabProps)
     <div className="settings-stack">
       <div className="glass-card settings-card">
         <div className="hotkey-row">
-          <span>Hold</span>
-          <span className="keycap">{typeof navigator !== 'undefined' && /Mac|iPhone|iPod|iPad/.test(navigator.platform) ? 'Ctrl' : 'Ctrl'}</span>
-          <span>+</span>
-          <span className="keycap">{typeof navigator !== 'undefined' && /Mac|iPhone|iPod|iPad/.test(navigator.platform) ? 'Option' : 'Alt'}</span>
-          <span>+ Space and talk — Teachy shows what to do; you do it</span>
+          <span>{PUSH_TO_TALK.verb}</span>
+          {PUSH_TO_TALK.keys.map((key, keyIndex) => (
+            <Fragment key={key}>
+              {keyIndex > 0 && <span className="hotkey-plus">+</span>}
+              <span className="keycap">{key}</span>
+            </Fragment>
+          ))}
+          <span>and talk — Teachy shows what to do; you do it</span>
         </div>
       </div>
 
@@ -76,30 +103,45 @@ export function SettingsTab({ onAskQuestion, onOpenKeySetup }: SettingsTabProps)
 
       <section>
         <div className="section-label">AI Brain</div>
-        <div className="field-row">
-          <button type="button" className="primary-button" onClick={() => onOpenKeySetup?.()}>
-            {config?.hasApiKey ? 'Replace my key' : 'Set up my key'}
-          </button>
-        </div>
-        <p className="field-hint">
-          {config?.hasApiKey
-            ? 'Your OpenRouter key is saved, encrypted with Windows DPAPI. Replacing it walks you through checking the new one before it is saved.'
-            : "Teachy will open OpenRouter, show you how to make a free key, and check it works before saving it."}
-        </p>
+        <div className="glass-card settings-card">
+          <div className="brain-header">
+            <div className="brain-state">
+              <span className={`brain-dot ${config?.hasApiKey ? 'is-connected' : ''}`} />
+              <span className="brain-state-title">
+                {config?.hasApiKey ? 'Connected' : 'No key yet'}
+              </span>
+            </div>
+            <button
+              type="button"
+              className={config?.hasApiKey ? 'secondary-button' : 'primary-button'}
+              onClick={() => onOpenKeySetup?.()}
+            >
+              {config?.hasApiKey ? 'Replace key' : 'Set up my key'}
+            </button>
+          </div>
 
-        <div className="section-label" style={{ marginTop: 12 }}>Model</div>
-        <div className="model-picker-wrapper">
-          <select
-            className="model-picker"
-            value={config?.chatModel ?? DEFAULT_CHAT_MODEL}
-            onChange={(changeEvent) => void updateConfig({ chatModel: changeEvent.target.value })}
-          >
-            {OPENROUTER_MODEL_OPTIONS.map((modelOption) => (
-              <option key={modelOption.id} value={modelOption.id}>
-                {modelOption.label} — {modelOption.subtitle}
-              </option>
-            ))}
-          </select>
+          <p className="field-hint">
+            {config?.hasApiKey
+              ? `Your own OpenRouter account and key, ${keyStorageDescription}. Replacing it checks the new key works before anything is overwritten.`
+              : 'Teachy needs a model to think with. It opens OpenRouter, shows you how to make a free key, and checks that key before saving it.'}
+          </p>
+
+          <div className="brain-divider" />
+
+          <label className="brain-model">
+            <span className="section-label">Model</span>
+            <select
+              className="model-picker"
+              value={config?.chatModel ?? DEFAULT_CHAT_MODEL}
+              onChange={(changeEvent) => void updateConfig({ chatModel: changeEvent.target.value })}
+            >
+              {OPENROUTER_MODEL_OPTIONS.map((modelOption) => (
+                <option key={modelOption.id} value={modelOption.id}>
+                  {modelOption.label} — {modelOption.subtitle}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
       </section>
 

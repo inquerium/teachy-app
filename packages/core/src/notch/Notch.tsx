@@ -56,8 +56,16 @@ export function Notch() {
   const height = isExpanded ? NOTCH_SIZE.openHeight : NOTCH_SIZE.closedHeight;
   const radii = isExpanded ? NOTCH_RADII.opened : NOTCH_RADII.closed;
 
-  // Only accept clicks while the pointer is genuinely over the notch, so the
-  // transparent rest of the window stays click-through.
+  /**
+   * Interactivity follows the pointer and nothing else.
+   *
+   * The window is a 640x400 transparent slab; only the notch drawn inside it is
+   * real. So it may accept clicks only while the pointer is actually over that
+   * chrome — every other moment it has to be click-through, or it silently eats
+   * input aimed at whatever is underneath. Nothing else (expanding, pinning, the
+   * tray opening the panel) is allowed to turn this on, because none of those
+   * mean the pointer is here.
+   */
   function reportInteractive(isInteractive: boolean) {
     window.teachy?.setInteractive(isInteractive);
   }
@@ -72,18 +80,22 @@ export function Notch() {
   }
 
   function handlePointerLeave() {
-    // A live course must stay open — collapsing would hide the lesson controls.
-    //
-    // Key setup pins it open for a sharper reason: the flow deliberately sends
-    // the learner to their browser to sign up and copy a key. If the notch
-    // collapsed while they were away it would unmount mid-flow, and they would
-    // come back holding a key with the panel gone and their progress reset.
-    if (isCourseActive || isKeySetupVisible) {
-      return;
-    }
     // Small grace period so crossing a gap between controls doesn't collapse it.
     collapseTimerRef.current = window.setTimeout(() => {
-      setIsExpanded(false);
+      // A live course must stay open — collapsing would hide the lesson
+      // controls. Key setup pins it open for a sharper reason: the flow
+      // deliberately sends the learner to their browser to sign up and copy a
+      // key, and a notch that collapsed while they were away would unmount
+      // mid-flow and reset their progress.
+      //
+      // Staying open and staying click-hungry are different things, and this
+      // used to conflate them: the pin returned early, so interactivity was
+      // never handed back and the slab kept swallowing clicks across the top of
+      // the screen for as long as setup was on screen. Which was forever, since
+      // setup could not be dismissed.
+      if (!isCourseActive && !isKeySetupVisible) {
+        setIsExpanded(false);
+      }
       reportInteractive(false);
     }, 260);
   }
@@ -96,12 +108,21 @@ export function Notch() {
     };
   }, []);
 
+  /**
+   * A collapsed notch is 185x36 of visible chrome in a 640x400 window, so there
+   * is no state in which it may hold clicks. Asserted here rather than left to
+   * each caller: the chevron collapses without the pointer having moved, and a
+   * layout-driven mouseleave is not something to bet the top of the screen on.
+   */
+  useEffect(() => {
+    if (!isExpanded) {
+      reportInteractive(false);
+    }
+  }, [isExpanded]);
+
   // The tray icon asks the notch to open.
   useEffect(() => {
-    const unsubscribe = window.teachy?.notch.onOpenRequested(() => {
-      reportInteractive(true);
-      setIsExpanded(true);
-    });
+    const unsubscribe = window.teachy?.notch.onOpenRequested(() => setIsExpanded(true));
     return () => unsubscribe?.();
   }, []);
 
@@ -112,10 +133,29 @@ export function Notch() {
    */
   useEffect(() => {
     if (isKeySetupVisible) {
-      reportInteractive(true);
       setIsExpanded(true);
     }
   }, [isKeySetupVisible]);
+
+  /** Leaves setup for this session. Settings reopens it. */
+  function dismissKeySetup() {
+    setIsKeySetupRequested(false);
+    setHasDismissedKeySetup(true);
+  }
+
+  /**
+   * The chevron means "put this away", and during setup that has to include the
+   * flow itself. Collapsing alone left `isKeySetupVisible` true, so the next
+   * hover re-expanded straight back into setup at step one — the panel read as
+   * unclosable, and the only control that actually dismissed it ("I'll do this
+   * later") was the one clipped off the bottom of the notch.
+   */
+  function handleCollapseRequest() {
+    if (isKeySetupVisible) {
+      dismissKeySetup();
+    }
+    setIsExpanded(false);
+  }
 
   /**
    * Drag the collapsed notch to reposition it. Pointer capture keeps the moves
@@ -199,8 +239,8 @@ export function Notch() {
                 <button
                   type="button"
                   className="collapse-button"
-                  onClick={() => setIsExpanded(false)}
-                  title="Collapse"
+                  onClick={handleCollapseRequest}
+                  title={isKeySetupVisible ? 'Put setup away' : 'Collapse'}
                 >
                   <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">
                     <path
@@ -228,10 +268,7 @@ export function Notch() {
                 <KeySetup
                   hasExistingKey={config?.hasApiKey ?? false}
                   onSaveKey={saveApiKey}
-                  onClose={() => {
-                    setIsKeySetupRequested(false);
-                    setHasDismissedKeySetup(true);
-                  }}
+                  onClose={dismissKeySetup}
                 />
               ) : (
                 <>

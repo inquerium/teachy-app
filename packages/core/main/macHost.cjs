@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const { spawn } = require('node:child_process');
-const { app, desktopCapturer, screen, shell, globalShortcut, clipboard } = require('electron');
+const { app, desktopCapturer, screen, shell, globalShortcut, clipboard, safeStorage } = require('electron');
 
 /**
  * In-process macOS stand-in for Teachy.Sidecar.exe.
@@ -51,17 +51,90 @@ function saveJsonFileAtomic(filePath, value) {
   fs.renameSync(temporaryPath, filePath);
 }
 
+/* ── OpenRouter key at rest ──────────────────────────────────────────────
+   The Windows sidecar has always encrypted this with DPAPI. The Mac host
+   wrote it straight into ~/.teachy/mac-desktop-config.json in the clear,
+   readable by anything running as the user, while key setup told the learner
+   "Teachy stores it encrypted on this PC". safeStorage puts that right: the
+   macOS Keychain here, and the same DPAPI on Windows if this path is ever
+   shared.
+   ──────────────────────────────────────────────────────────────────────── */
+
+/** Holds the safeStorage ciphertext, base64, in the same config file. */
+const ENCRYPTED_KEY_FIELD = 'openRouterApiKeyEncrypted';
+
+/** Pre-safeStorage field: the key in the clear. Migrated away on load. */
+const LEGACY_PLAINTEXT_KEY_FIELD = 'openRouterApiKey';
+
+function isKeyEncryptionAvailable() {
+  try {
+    return safeStorage.isEncryptionAvailable();
+  } catch {
+    return false;
+  }
+}
+
+/** Ciphertext for disk, or null when the platform keychain cannot help. */
+function encryptApiKey(plaintextKey) {
+  if (!plaintextKey || !isKeyEncryptionAvailable()) {
+    return null;
+  }
+  try {
+    return safeStorage.encryptString(plaintextKey).toString('base64');
+  } catch (encryptError) {
+    console.error('[mac-host] could not encrypt the API key:', encryptError.message);
+    return null;
+  }
+}
+
+function decryptApiKey(base64Ciphertext) {
+  if (!base64Ciphertext) {
+    return '';
+  }
+  try {
+    return safeStorage.decryptString(Buffer.from(base64Ciphertext, 'base64'));
+  } catch (decryptError) {
+    // The Keychain entry is gone, the config came from another machine's
+    // backup, or the app's signing identity changed. Treat it as "no key" so
+    // setup can simply run again — the alternative is refusing to start over a
+    // credential we cannot read, which strands the learner with no way out.
+    console.error('[mac-host] stored API key could not be decrypted:', decryptError.message);
+    return '';
+  }
+}
+
 class MacSidecarHost {
   constructor() {
     this.eventListeners = new Map();
     this.isShuttingDown = false;
     this.isPushToTalkLatched = false;
-    this.configuration = loadJsonFile(configFilePath(), {
-      openRouterApiKey: '',
+    const storedConfiguration = loadJsonFile(configFilePath(), {
       chatModel: 'google/gemini-2.5-flash',
       showTeachyCursor: true,
       notchPlacement: 'TopCenter',
     });
+
+    /**
+     * The key lives as plaintext in memory and as ciphertext on disk, and
+     * deliberately never in `this.configuration` — so `saveConfiguration` has no
+     * way to put it back in the clear, whatever anyone adds to it later.
+     */
+    const legacyPlaintextKey = String(storedConfiguration[LEGACY_PLAINTEXT_KEY_FIELD] ?? '');
+    this.openRouterApiKey =
+      legacyPlaintextKey || decryptApiKey(storedConfiguration[ENCRYPTED_KEY_FIELD]);
+    this.isKeyStoredEncrypted =
+      !legacyPlaintextKey && Boolean(storedConfiguration[ENCRYPTED_KEY_FIELD]);
+
+    delete storedConfiguration[LEGACY_PLAINTEXT_KEY_FIELD];
+    delete storedConfiguration[ENCRYPTED_KEY_FIELD];
+    this.configuration = storedConfiguration;
+
+    // Anyone who set a key before this shipped has it sitting in the clear.
+    // Rewrite now rather than waiting for their next settings change, which may
+    // never come — the whole point is that the plaintext stops existing.
+    if (legacyPlaintextKey) {
+      this.saveConfiguration();
+    }
     this.learnerProgress = loadJsonFile(progressFilePath(), {
       courses: {},
       skillNodes: [],
@@ -79,7 +152,7 @@ class MacSidecarHost {
   start() {
     this.isShuttingDown = false;
     this.installPushToTalkShortcut();
-    this.emit('ready', { hasApiKey: Boolean(this.configuration.openRouterApiKey) });
+    this.emit('ready', { hasApiKey: Boolean(this.openRouterApiKey) });
     console.log('[mac-host] ready — React Teachy on macOS');
   }
 
@@ -243,17 +316,18 @@ class MacSidecarHost {
 
       case 'get-config':
         return {
-          hasApiKey: Boolean(this.configuration.openRouterApiKey),
+          hasApiKey: Boolean(this.openRouterApiKey),
+          isKeyEncrypted: this.isKeyStoredEncrypted,
           chatModel: this.configuration.chatModel,
           showTeachyCursor: this.configuration.showTeachyCursor !== false,
           notchPlacement: this.configuration.notchPlacement || 'TopCenter',
         };
 
       case 'get-api-key':
-        return this.configuration.openRouterApiKey || null;
+        return this.openRouterApiKey || null;
 
       case 'set-api-key':
-        this.configuration.openRouterApiKey = String(commandArguments.key ?? '');
+        this.openRouterApiKey = String(commandArguments.key ?? '');
         this.saveConfiguration();
         return true;
 
@@ -316,7 +390,21 @@ class MacSidecarHost {
   }
 
   saveConfiguration() {
-    saveJsonFileAtomic(configFilePath(), this.configuration);
+    const encryptedKey = encryptApiKey(this.openRouterApiKey);
+    const fileContents = { ...this.configuration };
+
+    if (encryptedKey) {
+      fileContents[ENCRYPTED_KEY_FIELD] = encryptedKey;
+    } else if (this.openRouterApiKey) {
+      // No keychain on this machine. Writing the key in the clear is bad;
+      // dropping the learner's key and blocking the app is worse. `get-config`
+      // reports `isKeyEncrypted` so the UI can say which of the two happened
+      // instead of claiming protection we did not apply.
+      fileContents[LEGACY_PLAINTEXT_KEY_FIELD] = this.openRouterApiKey;
+    }
+
+    this.isKeyStoredEncrypted = Boolean(encryptedKey);
+    saveJsonFileAtomic(configFilePath(), fileContents);
   }
 
   saveProgress() {

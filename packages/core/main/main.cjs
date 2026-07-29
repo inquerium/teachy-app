@@ -162,6 +162,36 @@ const NOTCH_WINDOW_WIDTH = 640;
 const NOTCH_WINDOW_HEIGHT = 400; // open height plus room for the shadow
 
 /**
+ * Keeps a panel visible over another app's fullscreen Space.
+ *
+ * `setAlwaysOnTop(true, 'screen-saver')` is not enough on its own. Since macOS
+ * 10.14 a window may only float above someone else's fullscreen window when it
+ * joins every Space AND declares itself fullscreen-auxiliary — otherwise the
+ * system keeps it on the desktop Space and the fullscreen app covers it
+ * completely. Teachy was simply not there for anyone working fullscreen, which
+ * on a laptop is most people most of the time: no notch, no companion cursor,
+ * no way to tell the app apart from one that had crashed.
+ *
+ * The paired half of this is the accessory activation policy set at startup —
+ * the same macOS release also refuses to float windows out of a process that
+ * owns a Dock icon. Neither piece works without the other.
+ *
+ * Deliberately not passing `skipTransformProcessType`: letting Electron run its
+ * transform also sets `canHide: NO`, which stops another app's "Hide Others"
+ * from taking the notch away. The transform itself is a no-op here because the
+ * process is already accessory.
+ *
+ * No-op off macOS — `setVisibleOnAllWorkspaces` does nothing on Windows, where
+ * the shell is already an LSUIElement tray app.
+ */
+function keepVisibleOverFullscreenApps(browserWindow) {
+  if (process.platform !== 'darwin') {
+    return;
+  }
+  browserWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+}
+
+/**
  * Full-screen, transparent, permanently click-through overlay that hosts the
  * companion cursor, its response bubble, and the pointing animation — the
  * Electron equivalent of the macOS OverlayWindow NSPanel.
@@ -194,6 +224,9 @@ function createOverlayWindow() {
   // The overlay must never intercept a click — it is pure decoration.
   overlayWindow.setIgnoreMouseEvents(true, { forward: true });
   overlayWindow.setAlwaysOnTop(true, 'screen-saver');
+  // Pointing at something the learner is doing fullscreen is the case that
+  // matters most, so the companion has to reach there too.
+  keepVisibleOverFullscreenApps(overlayWindow);
 
   const developmentServerUrl = process.env.VITE_DEV_SERVER_URL;
   if (developmentServerUrl) {
@@ -259,6 +292,21 @@ function createNotchWindow() {
   });
 
   notchWindow.setAlwaysOnTop(true, 'screen-saver');
+  keepVisibleOverFullscreenApps(notchWindow);
+
+  /**
+   * Start click-through, exactly as the overlay does.
+   *
+   * A transparent window still swallows clicks over its transparent pixels, and
+   * this one is 640x400 parked at the top-centre of the screen while the notch
+   * inside it is 185x36. Without this the app opened as an invisible slab across
+   * the top of the display: the browser toolbar under it stopped responding and
+   * there was nothing on screen to explain why. The renderer hands interactivity
+   * back on `notch:set-interactive` the moment the pointer is genuinely over
+   * notch chrome — `forward: true` is what keeps those hover events arriving
+   * while we are ignoring clicks.
+   */
+  notchWindow.setIgnoreMouseEvents(true, { forward: true });
 
   const developmentServerUrl = process.env.VITE_DEV_SERVER_URL;
   if (developmentServerUrl) {
@@ -400,6 +448,24 @@ if (process.platform === 'win32') {
 }
 
 app.whenReady().then(async () => {
+  /**
+   * Teachy is a menu-bar app, not a windowed one — the same shape the Windows
+   * shell states outright ("LSUIElement menu-bar app. No main window; a tray
+   * icon toggles the panel."). The Mac build had drifted into being an ordinary
+   * foreground app with a Dock icon that opens nothing.
+   *
+   * Beyond matching intent, this is load-bearing: macOS will not let a window
+   * float over another app's fullscreen Space while its process owns a Dock
+   * icon, so `keepVisibleOverFullscreenApps` does nothing without it.
+   *
+   * Visible cost: no Teachy icon in the Dock. The tray icon is the way in, and
+   * Cmd+Tab no longer reaches Teachy — neither did anything, since there is no
+   * main window to switch to.
+   */
+  if (process.platform === 'darwin') {
+    app.setActivationPolicy('accessory');
+  }
+
   sidecar.start();
   for (const eventName of ['ready', 'ptt-pressed', 'ptt-released', 'ptt-error', 'transcript']) {
     forwardSidecarEventToRenderer(eventName);

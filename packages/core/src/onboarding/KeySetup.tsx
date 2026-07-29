@@ -175,7 +175,7 @@ export function KeySetup({ onSaveKey, onClose, hasExistingKey }: KeySetupProps) 
               </p>
               <p className="muted">
                 It stays yours — your account, your key, your usage. Teachy stores it encrypted on
-                this PC and never sends it anywhere except the model you pick.
+                this machine and never sends it anywhere except the model you pick.
               </p>
             </>
           }
@@ -241,10 +241,30 @@ export function KeySetup({ onSaveKey, onClose, hasExistingKey }: KeySetupProps) 
       )}
 
       {step === 'pasteKey' && (
-        <div className="key-setup-panel">
-          <div className="key-setup-eyebrow">Step 3 of 3</div>
-          <h2 className="key-setup-title">Paste it here</h2>
-
+        <SetupFrame
+          eyebrow="Step 3 of 3"
+          title="Paste it here"
+          footer={
+            <>
+              <div className="key-setup-actions">
+                <button
+                  type="button"
+                  className="key-setup-primary"
+                  onClick={() => void checkAndSave()}
+                  disabled={isChecking || keyDraft.trim().length === 0}
+                >
+                  {isChecking ? 'Checking with OpenRouter…' : 'Check and save'}
+                </button>
+                <button type="button" className="key-setup-quiet" onClick={() => setStep('createKey')}>
+                  Back
+                </button>
+              </div>
+              <button type="button" className="key-setup-skip" onClick={onClose}>
+                I'll do this later
+              </button>
+            </>
+          }
+        >
           <div className="key-setup-field-row">
             <input
               ref={keyFieldRef}
@@ -281,43 +301,35 @@ export function KeySetup({ onSaveKey, onClose, hasExistingKey }: KeySetupProps) 
           {!validation && keyDraft.length > 0 && !looksLikeOpenRouterKey(keyDraft) && (
             <p className="key-setup-notice">OpenRouter keys start with sk-or- — make sure you copied all of it.</p>
           )}
-
-          <div className="key-setup-actions">
-            <button
-              type="button"
-              className="key-setup-primary"
-              onClick={() => void checkAndSave()}
-              disabled={isChecking || keyDraft.trim().length === 0}
-            >
-              {isChecking ? 'Checking with OpenRouter…' : 'Check and save'}
-            </button>
-            <button type="button" className="key-setup-quiet" onClick={() => setStep('createKey')}>
-              Back
-            </button>
-          </div>
-
-          <button type="button" className="key-setup-skip" onClick={onClose}>
-            I'll do this later
-          </button>
-        </div>
+        </SetupFrame>
       )}
 
       {step === 'done' && (
-        <div className="key-setup-panel key-setup-done">
-          <div className="key-setup-check" aria-hidden="true">
-            <svg viewBox="0 0 32 32" width="32" height="32">
-              <circle cx="16" cy="16" r="15" fill="none" stroke="currentColor" strokeWidth="1.5" opacity="0.35" />
-              <path
-                d="M10 16.5 L14.5 21 L22 12"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </div>
-          <h2 className="key-setup-title">You're in</h2>
+        <SetupFrame
+          icon={
+            <div className="key-setup-check" aria-hidden="true">
+              <svg viewBox="0 0 32 32" width="32" height="32">
+                <circle cx="16" cy="16" r="15" fill="none" stroke="currentColor" strokeWidth="1.5" opacity="0.35" />
+                <path
+                  d="M10 16.5 L14.5 21 L22 12"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </div>
+          }
+          title="You're in"
+          footer={
+            <div className="key-setup-actions">
+              <button type="button" className="key-setup-primary" onClick={onClose}>
+                Start building
+              </button>
+            </div>
+          }
+        >
           <p>
             {validation?.outcome === 'valid' && validation.keyLabel
               ? `Your "${validation.keyLabel}" key works. `
@@ -346,14 +358,44 @@ export function KeySetup({ onSaveKey, onClose, hasExistingKey }: KeySetupProps) 
             </li>
             <li>Open Learn and start a course when you are ready — Teachy shows the next move; you do the work.</li>
           </ul>
-          <div className="key-setup-actions">
-            <button type="button" className="key-setup-primary" onClick={onClose}>
-              Start building
-            </button>
-          </div>
-        </div>
+        </SetupFrame>
       )}
     </div>
+  );
+}
+
+interface SetupFrameProps {
+  eyebrow?: string;
+  title: string;
+  /** Optional mark above the eyebrow — the success check on the final step. */
+  icon?: React.ReactNode;
+  children: React.ReactNode;
+  /** Buttons, and the way out. Never scrolls. */
+  footer: React.ReactNode;
+}
+
+/**
+ * One frame for every step: the copy scrolls, the buttons never do.
+ *
+ * The notch is a fixed 320px stage and the panel used to size itself freely
+ * inside it, so the opening step ran a few pixels long and pushed "I'll do this
+ * later" past the clip path. The single control that dismissed setup was the
+ * one thing on screen you could not see or reach, which is how a one-minute
+ * onboarding became a permanent slab across the top of the display. Splitting
+ * scroll from footer makes that structural instead of a bet on how long the
+ * copy happens to be at this font size.
+ */
+function SetupFrame({ eyebrow, title, icon, children, footer }: SetupFrameProps) {
+  return (
+    <section className="key-setup-panel">
+      <div className="key-setup-scroll">
+        {icon}
+        {eyebrow && <div className="key-setup-eyebrow">{eyebrow}</div>}
+        <h2 className="key-setup-title">{title}</h2>
+        {children}
+      </div>
+      <div className="key-setup-footer">{footer}</div>
+    </section>
   );
 }
 
@@ -379,23 +421,28 @@ function StepPanel({
   onSkip,
 }: StepPanelProps) {
   return (
-    <div className="key-setup-panel">
-      <div className="key-setup-eyebrow">{eyebrow}</div>
-      <h2 className="key-setup-title">{title}</h2>
-      <div className="key-setup-body">{body}</div>
-      <div className="key-setup-actions">
-        <button type="button" className="key-setup-primary" onClick={onPrimary}>
-          {primaryLabel}
-        </button>
-        {secondaryLabel && onSecondary && (
-          <button type="button" className="key-setup-quiet" onClick={onSecondary}>
-            {secondaryLabel}
+    <SetupFrame
+      eyebrow={eyebrow}
+      title={title}
+      footer={
+        <>
+          <div className="key-setup-actions">
+            <button type="button" className="key-setup-primary" onClick={onPrimary}>
+              {primaryLabel}
+            </button>
+            {secondaryLabel && onSecondary && (
+              <button type="button" className="key-setup-quiet" onClick={onSecondary}>
+                {secondaryLabel}
+              </button>
+            )}
+          </div>
+          <button type="button" className="key-setup-skip" onClick={onSkip}>
+            I'll do this later
           </button>
-        )}
-      </div>
-      <button type="button" className="key-setup-skip" onClick={onSkip}>
-        I'll do this later
-      </button>
-    </div>
+        </>
+      }
+    >
+      <div className="key-setup-body">{body}</div>
+    </SetupFrame>
   );
 }

@@ -206,6 +206,12 @@
   color: var(--text-secondary);
 }
 
+/* Tighter than the row gap, so "Ctrl + Option" reads as one chord. */
+.hotkey-plus {
+  margin: 0 -2px;
+  color: var(--text-tertiary);
+}
+
 .keycap {
   padding: 3px 9px;
   border-radius: var(--radius-small);
@@ -240,12 +246,17 @@
   border-color: var(--accent);
 }
 
+/*
+  Dark ink on the accent, not white — matching the key-setup primary. White on
+  #16b981 lands near 2.1:1, which is why these buttons read as washed-out rather
+  than confident even though the fill is right.
+*/
 .primary-button {
   padding: 8px 15px;
   border: 0;
   border-radius: var(--radius-medium);
   background: var(--accent);
-  color: #fff;
+  color: #08150f;
   font-family: inherit;
   font-size: 12px;
   font-weight: 600;
@@ -255,6 +266,94 @@
 
 .primary-button:hover {
   background: var(--accent-hover);
+}
+
+/*
+  The key action is only the most important thing on this panel while there is
+  no key. Once connected, "Replace key" is a rare errand and must not compete
+  with Ask for the eye — two full-accent buttons in one short scroll was a large
+  part of why Settings read as busy.
+*/
+.secondary-button {
+  padding: 8px 15px;
+  border: 1px solid rgba(245, 245, 247, 0.14);
+  border-radius: var(--radius-medium);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    color 140ms ease,
+    border-color 140ms ease;
+}
+
+.secondary-button:hover {
+  color: var(--text-primary);
+  border-color: rgba(245, 245, 247, 0.28);
+}
+
+/* ── AI Brain card ──────────────────────────────────────────── */
+
+/*
+  This section used to be the only one without a container: a lone accent button
+  and a loose paragraph floating on the notch's black body, wedged between two
+  carded sections, with the model picker under a second label nudged into place
+  by an inline margin. Same card as Position and Companion is most of the fix.
+
+  The rest is answering the question the section exists to answer. Whether
+  Teachy has a working brain was previously only stated in the footer status
+  line — the section itself offered a button and left you to infer the state
+  from its verb.
+*/
+.brain-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.brain-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.brain-dot {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-tertiary);
+}
+
+.brain-dot.is-connected {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-subtle);
+}
+
+.brain-state-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.brain-divider {
+  height: 1px;
+  margin: 12px 0;
+  background: rgba(240, 247, 243, 0.08);
+}
+
+.brain-model {
+  display: block;
+}
+
+/* The label is a <span> inside the <label>, so it needs to block to take margin. */
+.brain-model .section-label {
+  display: block;
+  margin-bottom: 6px;
 }
 
 .field-hint {
@@ -325,8 +424,15 @@
   transition: background-color 180ms ease;
 }
 
+/*
+  Accent, not `--success`. The gold token exists so brand green reads as
+  identity rather than status — but a switch that is on is not "done", it is
+  selected, and the chips six pixels above it already say selected in green.
+  One amber control on an otherwise green panel read as a warning about the
+  companion rather than as its on state.
+*/
 .switch.is-on {
-  background: var(--success);
+  background: var(--accent);
 }
 
 .switch-thumb {

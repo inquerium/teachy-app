@@ -20,6 +20,15 @@ export interface CapturedScreen {
 
 export interface TeachyConfigSnapshot {
   hasApiKey: boolean;
+  /**
+   * Whether the stored key is actually encrypted at rest.
+   *
+   * Omitted by the Windows sidecar, where DPAPI encryption is unconditional and
+   * there is no other outcome to report. The Mac host always sends it, because
+   * there it depends on the Keychain being reachable — and the UI must never
+   * claim protection that was not applied.
+   */
+  isKeyEncrypted?: boolean;
   chatModel: string | null;
   showTeachyCursor: boolean;
   notchPlacement: string;

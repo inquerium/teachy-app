@@ -8,12 +8,20 @@
   identity rather than becoming its own island.
 */
 
+/*
+  The stage is 320px of notch and nothing about that is negotiable, so the
+  chrome around the copy is kept lean: the rail sits close to the panel, and the
+  panel leans on the notch's own padding rather than repeating it. That is what
+  buys the opening step enough room to land whole instead of fading out
+  mid-sentence on the first thing a new learner reads.
+*/
 .key-setup {
   display: flex;
   flex-direction: column;
   height: 100%;
-  gap: var(--space-md);
-  padding: var(--space-sm) var(--space-xs) 0;
+  min-height: 0;
+  gap: var(--space-sm);
+  padding: var(--space-xs) var(--space-xs) 0;
 }
 
 /* ── Progress rail ─────────────────────────────────────────────── */
@@ -46,17 +54,57 @@
 
 /* ── Panel ─────────────────────────────────────────────────────── */
 
+/*
+  Two bands inside a fixed-height stage: copy that scrolls, and a footer that
+  cannot. The panel itself must never scroll — if it did, the footer would ride
+  the scroll and the way out of setup could leave the screen again.
+*/
 .key-setup-panel {
   display: flex;
   flex: 1;
+  min-height: 0;
   flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-sm);
-  padding: var(--space-lg) var(--space-xl);
-  overflow-y: auto;
+  padding: var(--space-md) var(--space-xl);
+  overflow: hidden;
   background: var(--surface2);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-xl);
+}
+
+.key-setup-scroll {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.key-setup-footer {
+  position: relative;
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-top: var(--space-md);
+}
+
+/*
+  Softens the top edge of the footer into the copy above it. The steps that
+  genuinely run long (the four-item key instructions, the closing checklist)
+  scroll, and a hard cut through a line of text reads as a rendering fault
+  rather than as "there is more". Gradient resolves to the panel's own surface,
+  so it is invisible on the steps that fit.
+*/
+.key-setup-footer::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 100%;
+  height: var(--space-lg);
+  background: linear-gradient(to top, var(--surface2), transparent);
+  pointer-events: none;
 }
 
 .key-setup-eyebrow {
@@ -145,12 +193,11 @@
 
 /* ── Actions ───────────────────────────────────────────────────── */
 
+/* Spacing above the buttons belongs to the footer band now, not to the actions. */
 .key-setup-actions {
   display: flex;
   align-items: center;
   gap: var(--space-sm);
-  margin-top: auto;
-  padding-top: var(--space-md);
 }
 
 .key-setup-primary {
@@ -213,10 +260,6 @@
 }
 
 /* ── Done ──────────────────────────────────────────────────────── */
-
-.key-setup-done {
-  align-items: flex-start;
-}
 
 .key-setup-check {
   color: var(--success);
